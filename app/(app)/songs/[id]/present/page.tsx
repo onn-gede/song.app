@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { SongPresentation } from "@/components/SongPresentation";
 import { stripRepeatedSongTitleLines } from "@/lib/songTextCleanup";
+import { safeSongReturnPath } from "@/lib/return-path";
 
 type PageProps = {
   params: Promise<{ id: string }>;
@@ -57,7 +58,7 @@ export default async function SongPresentationPage({ params, searchParams }: Pag
     lyricsOnly: true,
   }));
 
-  const safeReturn = /^\/meetings\/[0-9a-f-]+$/i.test(returnTo || "") ? returnTo : undefined;
+  const safeReturn = safeSongReturnPath(returnTo) || undefined;
   const channel = /^[a-z0-9-]{1,100}$/i.test(rawChannel || "") ? rawChannel : undefined;
   return (
     <SongPresentation

@@ -6,11 +6,16 @@ import { createClient } from "@/lib/supabase/server";
 import { updateSongMetadataAction } from "@/features/songs/server/actions";
 import { SongYouTubeField } from "@/components/SongYouTubeField";
 import { isYouthCollection } from "@/lib/youtube-suggestions";
+import { safeSongReturnPath, songDetailHref } from "@/lib/return-path";
 
-type PageProps = { params: Promise<{ id: string }> };
+type PageProps = {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ returnTo?: string }>;
+};
 
-export default async function SongEditPage({ params }: PageProps) {
+export default async function SongEditPage({ params, searchParams }: PageProps) {
   const { id } = await params;
+  const returnTo = safeSongReturnPath((await searchParams).returnTo);
   const supabase = await createClient();
 
   const [{ data: song }, { data: categories }, { data: selectedCategories }, { data: sources }] =
@@ -59,13 +64,14 @@ export default async function SongEditPage({ params }: PageProps) {
             ))}
           </div>
         </div>
-        <Link className="btn secondary" href={`/songs/${song.id}`}>
+        <Link className="btn secondary" href={songDetailHref(song.id, returnTo)}>
           Înapoi la cântare
         </Link>
       </div>
 
       <form action={updateSongMetadataAction} className="grid grid-2 song-edit-layout">
         <input type="hidden" name="song_id" value={song.id} />
+        {returnTo ? <input type="hidden" name="return_to" value={returnTo} /> : null}
 
         <section className="card form-grid">
           <h2>Specificații cântare</h2>

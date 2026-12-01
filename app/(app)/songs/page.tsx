@@ -19,6 +19,7 @@ import {
   type LibraryFilters,
 } from "@/lib/library";
 import { cookies } from "next/headers";
+import { currentTimeMs } from "@/lib/clock";
 export default async function SongsPage({ searchParams }: { searchParams?: Promise<LibraryFilters> }) {
   const requestedParams = (await searchParams) || {};
   const { supabase, profile } = await requireProfile();
@@ -62,7 +63,40 @@ export default async function SongsPage({ searchParams }: { searchParams?: Promi
     p_page_size: pageSize,
     p_query: filters.q || null,
   });
-  const songs = result?.songs || [],
+  const rawSongs = result?.songs || [];
+  const visibleSongIds = new Set<string>(rawSongs.map((song: any) => song.id));
+  const { data: scheduledItems } = visibleSongIds.size
+    ? await supabase
+        .from("meeting_items")
+        .select("song_id,is_backup,meetings!inner(id,title,meeting_date,program_kind,status,is_template)")
+        .not("song_id", "is", null)
+        .eq("meetings.is_template", false)
+        .neq("meetings.status", "archived")
+        .gte("meetings.meeting_date", new Date(currentTimeMs() - 2 * 60 * 60 * 1000).toISOString())
+        .order("meeting_date", { referencedTable: "meetings", ascending: true })
+        .limit(5000)
+    : { data: [] };
+  const scheduledBySong = new Map<string, any[]>();
+  for (const item of (scheduledItems || []) as any[]) {
+    if (!item.song_id || !visibleSongIds.has(item.song_id)) continue;
+    const meeting = Array.isArray(item.meetings) ? item.meetings[0] : item.meetings;
+    if (!meeting) continue;
+    const rows = scheduledBySong.get(item.song_id) || [];
+    if (!rows.some((row) => row.id === meeting.id)) {
+      rows.push({
+        id: meeting.id,
+        title: meeting.title,
+        meeting_date: meeting.meeting_date,
+        program_kind: meeting.program_kind,
+        is_backup: Boolean(item.is_backup),
+      });
+      scheduledBySong.set(item.song_id, rows);
+    }
+  }
+  const songs = rawSongs.map((song: any) => ({
+      ...song,
+      scheduled_programs: scheduledBySong.get(song.id) || [],
+    })),
     total = Number(result?.total || 0),
     pageCount = unpaginated ? 1 : Math.max(1, Math.ceil(total / pageSize));
   if (!error && !unpaginated && page > pageCount) redirect(libraryHref(params, pageCount));

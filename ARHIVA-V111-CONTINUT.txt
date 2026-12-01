@@ -1,0 +1,22 @@
+SongApp v111 / 0.40.0
+
+Arhivă completă, nu patch.
+
+Include:
+- butonul mobil de salvare a versurilor este permanent vizibil și nu poate fi acoperit de elementele fixe;
+- prezentarea cântării are un buton mobil de ieșire separat de bara ascunsă de controale;
+- biblioteca indică piesele deja incluse într-un program activ sau viitor, inclusiv repetițiile;
+- dialogul de adăugare indică programul în care piesa se află deja;
+- revenirea dintr-o cântare păstrează pagina, filtrele și poziția exactă în listă;
+- loaderul de navigare are o limită de siguranță și nu mai poate rămâne blocat nelimitat;
+- toate funcționalitățile și remedierile din v110;
+- codul sursă, testele, scripturile și documentația;
+- migrațiile și update-urile SQL istorice.
+
+Nu include:
+- node_modules;
+- .next sau dist-worker;
+- .env.local ori alte secrete;
+- cache-uri locale.
+
+Actualizare SQL nouă: nu este necesară.

@@ -2332,6 +2332,31 @@ test("migrations, RLS, library pagination, duplicate and durable queue", async (
       await assert.rejects(() => db.query("select public.list_song_library_v44()"));
       await asUser(ADMIN);
     });
+    await t.test(
+      "v112 library search ranks exact text and treats wildcard characters literally",
+      async () => {
+        await asUser(ADMIN);
+        const exact = await scalar(
+          "insert into public.songs(title,lyrics_text,is_active) values('Căutare Audit Unică','Text separat',true) returning id",
+        );
+        const prefix = await scalar(
+          "insert into public.songs(title,lyrics_text,is_active) values('Căutare Audit Unică Extinsă','Alt text',true) returning id",
+        );
+        const lyrics = await scalar(
+          "insert into public.songs(title,lyrics_text,is_active) values('Titlu complet diferit','Vers despre căutare audit unică',true) returning id",
+        );
+        const ranked = await scalar(
+          "select public.list_song_library_v46(p_query=>'  cautare audit unica  ',p_sort=>'source_number_desc')",
+        );
+        assert.equal(ranked.songs[0].id, exact);
+        assert.ok(
+          ranked.songs.findIndex((song: any) => song.id === prefix) <
+            ranked.songs.findIndex((song: any) => song.id === lyrics),
+        );
+        assert.equal((await scalar("select public.list_song_library_v46(p_query=>'%_')")).total, 0);
+        await db.query("delete from public.songs where id=any($1::uuid[])", [[exact, prefix, lyrics]]);
+      },
+    );
     await t.test("inactive account cannot read directly or through read RPC", async () => {
       await asUser(INACTIVE);
       assert.equal(await scalar("select count(*) from public.songs"), 0);
@@ -3326,6 +3351,8 @@ test("migrations, RLS, library pagination, duplicate and durable queue", async (
       await db.exec(fs.readFileSync("supabase/updates/UPDATE-V79.sql", "utf8"));
       await db.exec(fs.readFileSync("supabase/updates/UPDATE-V80.sql", "utf8"));
       await db.exec(fs.readFileSync("supabase/updates/UPDATE-V80.sql", "utf8"));
+      await db.exec(fs.readFileSync("supabase/updates/UPDATE-V112.sql", "utf8"));
+      await db.exec(fs.readFileSync("supabase/updates/UPDATE-V112.sql", "utf8"));
       const fresh = new PGlite({ extensions: { pg_trgm, unaccent, pgcrypto } });
       try {
         await fresh.exec(setup);

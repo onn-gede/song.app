@@ -76,11 +76,16 @@
     bottom: max(12px, env(safe-area-inset-bottom));
   }
   .mobile-primary-save {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    visibility: visible !important;
+    opacity: 1 !important;
     position: fixed;
     left: 50%;
     right: auto;
     bottom: max(58px, calc(env(safe-area-inset-bottom) + 48px));
-    z-index: 950;
+    z-index: 30000;
     width: min(520px, calc(100vw - 44px));
     min-height: 54px;
     padding: 13px 22px;
@@ -88,6 +93,9 @@
     font-weight: 750;
     transform: translateX(-50%);
     box-shadow: 0 10px 28px rgba(24, 69, 48, 0.28);
+  }
+  .lyrics-mobile-save {
+    bottom: max(72px, calc(env(safe-area-inset-bottom) + 62px));
   }
   .song-edit-layout,
   .review-layout {
@@ -209,6 +217,9 @@
   width: min(560px, calc(100vw - 24px));
 }
 @media (max-width: 800px) {
+  input[type="search"] {
+    font-size: 16px;
+  }
   .meeting-v48 input:not([type="checkbox"]):not([type="radio"]):not([type="color"]),
   .meeting-v48 textarea,
   .meeting-v48 select {

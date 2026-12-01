@@ -12,17 +12,12 @@ import { YouTubePlayer } from "@/components/YouTubePlayer";
 import { SongPowerPointExport } from "@/components/SongPowerPointExport";
 import { canCheckStoredPowerPoint, storageObjectTarget } from "@/lib/song-files";
 import { SongFirstVerseRepair, type FirstVerseCandidate } from "@/components/SongFirstVerseRepair";
+import { safeSongReturnPath } from "@/lib/return-path";
 
 type PageProps = {
   params: Promise<{ id: string }>;
   searchParams: Promise<{ usage_page?: string; returnTo?: string }>;
 };
-
-function safeProgramReturn(value?: string) {
-  if (/^\/meetings\/[0-9a-f-]+$/i.test(value || "")) return value!;
-  if (/^\/program\/[a-z0-9-]+$/i.test(value || "")) return value!;
-  return null;
-}
 
 function stableReferenceUrl(ref: any) {
   const sourceUrl = ref?.source_url as string | null | undefined;
@@ -52,7 +47,7 @@ export default async function SongDetailPage({ params, searchParams }: PageProps
   const { id } = await params;
   const query = await searchParams;
   const usagePage = libraryPage(query.usage_page);
-  const returnTo = safeProgramReturn(query.returnTo);
+  const returnTo = safeSongReturnPath(query.returnTo);
   const withReturn = (href: string) =>
     returnTo ? `${href}${href.includes("?") ? "&" : "?"}returnTo=${encodeURIComponent(returnTo)}` : href;
   const { supabase, profile } = await requireProfile();
@@ -188,7 +183,7 @@ export default async function SongDetailPage({ params, searchParams }: PageProps
           </div>
           <div className="song-actions-compact">
             <Link className="btn secondary btn-compact" href={returnTo || "/songs"}>
-              {returnTo ? "Înapoi la program" : "Înapoi"}
+              {returnTo?.startsWith("/songs") ? "Înapoi la listă" : returnTo ? "Înapoi la program" : "Înapoi"}
             </Link>
             {editable ? (
               <Link className="btn secondary btn-compact" href={withReturn(`/songs/${song.id}/edit`)}>

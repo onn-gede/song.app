@@ -32,6 +32,7 @@ export function AddSongsPanel({
   const [query, setQuery] = useState(""),
     [results, setResults] = useState<SongSearchResult[]>([]),
     [searching, setSearching] = useState(false),
+    [composing, setComposing] = useState(false),
     [error, setError] = useState(""),
     [message, setMessage] = useState(""),
     [pending, start] = useTransition();
@@ -84,6 +85,10 @@ export function AddSongsPanel({
     const trimmed = query.trim(),
       controller = new AbortController();
     let active = true;
+    if (composing) {
+      setSearching(false);
+      return;
+    }
     if (!open || (trimmed.length < 2 && !/^\d$/.test(trimmed) && !Object.values(filters).some(Boolean))) {
       setResults([]);
       setSearching(false);
@@ -123,7 +128,7 @@ export function AddSongsPanel({
       controller.abort();
       clearTimeout(timer);
     };
-  }, [query, meetingId, open, filters, state?.snapshot.revision, usageVersion]);
+  }, [query, meetingId, open, filters, state?.snapshot.revision, usageVersion, composing]);
   function add(song: SongSearchResult, backup: boolean, source: CollectionSource | null) {
     if (adding.current) return;
     adding.current = true;
@@ -191,10 +196,18 @@ export function AddSongsPanel({
             id={searchId + "-input"}
             ref={input}
             className="input"
+            type="search"
+            inputMode="search"
+            enterKeyHint="search"
             autoComplete="off"
-            maxLength={300}
+            maxLength={160}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
+            onCompositionStart={() => setComposing(true)}
+            onCompositionEnd={(event) => {
+              setQuery(event.currentTarget.value);
+              setComposing(false);
+            }}
             placeholder="Caută titlu, versuri sau număr (ex: 380)"
           />
           {query ? (

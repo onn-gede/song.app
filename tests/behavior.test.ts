@@ -8,11 +8,14 @@ import { buildProgramSlides, type PresentationItem } from "../lib/presentation";
 import {
   DEFAULT_LIBRARY_SORT,
   libraryFilterValues,
+  libraryFilterSearchParams,
   libraryPage,
   libraryHref,
   parseLibraryFilters,
+  reconcileLibraryRouteValues,
   serializeLibraryFilters,
 } from "../lib/library";
+import { safeSongReturnPath, songDetailHref } from "../lib/return-path";
 
 const songHtml =
   "<h1>Cântare de test</h1><p>1. Prima linie pentru testul cântării</p><p>A doua linie pentru test</p><p>Resurse înrudite</p><p>Nu importa acest text</p>";
@@ -103,6 +106,27 @@ test("song library filters persist safely and retain continuous mobile view", ()
   assert.equal(url.searchParams.get("sort"), "source_number_desc");
   assert.equal(url.searchParams.get("view"), "all");
   assert.equal(parseLibraryFilters("not-json"), null);
+});
+test("library search keeps the newest mobile draft while stale route results arrive", () => {
+  const base = libraryFilterValues({ collection: "tineri", sort: "source_number_desc" });
+  const current = { ...base, q: "mântuirea" };
+  const staleRoute = { ...base, q: "mântui" };
+  assert.equal(reconcileLibraryRouteValues(current, staleRoute, true).q, "mântuirea");
+  assert.equal(reconcileLibraryRouteValues(current, staleRoute, false).q, "mântui");
+  const params = libraryFilterSearchParams({ ...base, q: "har  deplin " });
+  assert.equal(params.get("q"), "har  deplin ");
+  assert.equal(params.get("page"), "1");
+});
+test("song detail return paths preserve the filtered page and song position safely", () => {
+  const returnTo = "/songs?collection=tineri&page=5&sort=source_number_desc#song-a0b1c2d3-e4f5";
+  assert.equal(safeSongReturnPath(returnTo), returnTo);
+  assert.equal(
+    songDetailHref("song-id", returnTo),
+    `/songs/song-id?returnTo=${encodeURIComponent(returnTo)}`,
+  );
+  assert.equal(safeSongReturnPath("https://example.com/songs?page=5"), null);
+  assert.equal(safeSongReturnPath("//example.com/songs?page=5"), null);
+  assert.equal(safeSongReturnPath("/admin#song-a0b1"), null);
 });
 function fakeClient(job: unknown) {
   const calls: Array<{ name: string; args: any }> = [];

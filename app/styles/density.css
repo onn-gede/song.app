@@ -2748,6 +2748,9 @@ body {
 .presentation-fullscreen-reveal {
   display: none;
 }
+.presentation-mobile-exit {
+  display: none;
+}
 .presentation-shell.presentation-song-mode:fullscreen {
   display: block;
   overflow: hidden;
@@ -4113,6 +4116,25 @@ body {
   margin-top: 4px;
 }
 @media (max-width: 650px) {
+  .presentation-mobile-exit {
+    position: fixed;
+    top: max(10px, env(safe-area-inset-top));
+    right: max(10px, env(safe-area-inset-right));
+    z-index: 10004;
+    display: inline-flex;
+    min-width: 66px;
+    min-height: 42px;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid #ffffff42;
+    border-radius: 8px;
+    background: #171717d9;
+    color: #fff;
+    font-size: 14px;
+    font-weight: 750;
+    text-decoration: none;
+    backdrop-filter: blur(7px);
+  }
   .presentation-topbar {
     max-height: 70dvh;
     overflow: auto;

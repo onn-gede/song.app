@@ -135,6 +135,10 @@ export function PublicContributionPanel({
         <div className="inline-form public-search-row">
           <input
             className="input"
+            type="search"
+            inputMode="search"
+            enterKeyHint="search"
+            autoComplete="off"
             maxLength={PUBLIC_LIMITS.query}
             value={query}
             onChange={(event) => setQuery(event.target.value)}

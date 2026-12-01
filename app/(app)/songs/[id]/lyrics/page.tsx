@@ -3,8 +3,12 @@ import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { SongSectionsEditor } from "@/components/SongSectionsEditor";
 import { updateSongLyricsAction } from "@/features/songs/server/actions";
+import { safeSongReturnPath, songDetailHref } from "@/lib/return-path";
 
-type PageProps = { params: Promise<{ id: string }> };
+type PageProps = {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ returnTo?: string }>;
+};
 
 function statusLabel(status?: string | null) {
   if (status === "approved") return "Verificat";
@@ -28,8 +32,9 @@ function splitLyricsFallback(text?: string | null) {
     .filter((section) => section.content.length > 0);
 }
 
-export default async function SongLyricsReviewPage({ params }: PageProps) {
+export default async function SongLyricsReviewPage({ params, searchParams }: PageProps) {
   const { id } = await params;
+  const returnTo = safeSongReturnPath((await searchParams).returnTo);
   const supabase = await createClient();
 
   const [{ data: song }, { data: sections }, { data: files }, { data: sources }] = await Promise.all([
@@ -78,14 +83,15 @@ export default async function SongLyricsReviewPage({ params }: PageProps) {
           <Link className="btn secondary" href="/review">
             Importuri
           </Link>
-          <Link className="btn secondary" href={`/songs/${song.id}`}>
+          <Link className="btn secondary" href={songDetailHref(song.id, returnTo)}>
             Înapoi la cântare
           </Link>
         </div>
       </div>
 
-      <form action={updateSongLyricsAction} className="grid review-layout">
+      <form id="song-lyrics-form" action={updateSongLyricsAction} className="grid review-layout">
         <input type="hidden" name="song_id" value={song.id} />
+        {returnTo ? <input type="hidden" name="return_to" value={returnTo} /> : null}
 
         <section className="card form-grid">
           <h2>Date principale</h2>
@@ -113,7 +119,7 @@ export default async function SongLyricsReviewPage({ params }: PageProps) {
             </select>
           </label>
           <div className="inline-form">
-            <button className="btn mobile-primary-save" type="submit">
+            <button className="btn mobile-primary-save lyrics-mobile-save" type="submit">
               Salvează versurile
             </button>
             <label className="check-inline">

@@ -71,3 +71,24 @@ export function libraryHref(filters: LibraryFilters, page: number) {
   params.set("page", String(page));
   return `/songs?${params}`;
 }
+
+export function libraryFilterSearchParams(filters: LibraryFilterValues, page = 1) {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(filters)) {
+    const stored = key === "q" ? value : value.trim();
+    if (stored.trim() && !(key === "view" && stored === "paged")) params.set(key, stored);
+  }
+  params.set("page", String(page));
+  return params;
+}
+
+export function reconcileLibraryRouteValues(
+  current: LibraryFilterValues,
+  route: LibraryFilterValues,
+  preserveQueryDraft: boolean,
+) {
+  return {
+    ...route,
+    q: preserveQueryDraft && current.q !== route.q ? current.q : route.q,
+  };
+}

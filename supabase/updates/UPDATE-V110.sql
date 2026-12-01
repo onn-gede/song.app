@@ -1,6 +1,8 @@
--- Actualizare v110 peste v109: filtre persistente și listă mobilă fără paginare.
+-- Actualizare v110 peste v109. Extinde în siguranță lista mobilă fără paginare.
 begin;
 
+-- Permite încărcarea integrală numai la cererea explicită a interfeței.
+-- Paginarea obișnuită rămâne la 50 de elemente.
 create or replace function public.list_song_library_v46(
   p_collection uuid default null, p_category uuid default null, p_number text default null,
   p_status text default null, p_key text default null, p_sort text default 'title_asc',

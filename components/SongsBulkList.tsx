@@ -3,8 +3,8 @@ import { SongLyricsTooltip } from "./SongLyricsTooltip";
 import { AssignSongCategory } from "./AssignSongCategory";
 import Link from "next/link";
 import { collectionStyle } from "@/lib/collection-colors";
-import { useMemo, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
 import { bulkDeleteSongsAction } from "@/features/songs/server/actions";
 import { AddSongToMeeting } from "./AddSongToMeeting";
 import { Icon } from "./Icon";
@@ -24,6 +24,13 @@ type SongRow = {
   }>;
   song_categories?: Array<{ categories?: { name?: string } | null }>;
   song_files?: Array<{ import_status?: string | null }>;
+  scheduled_programs?: Array<{
+    id: string;
+    title: string;
+    meeting_date: string;
+    program_kind?: "official" | "rehearsal";
+    is_backup?: boolean;
+  }>;
 };
 export function SongsBulkList({
   songs,
@@ -37,11 +44,26 @@ export function SongsBulkList({
   collections?: Array<{ id: string; color?: string | null; is_active?: boolean }>;
 }) {
   const params = useSearchParams();
+  const pathname = usePathname();
   const [selecting, setSelecting] = useState(false),
     [ids, setIds] = useState<string[]>([]),
     [confirm, setConfirm] = useState("");
   const selected = useMemo(() => new Set(ids), [ids]);
   const all = songs.length > 0 && ids.length === songs.length;
+  const listReturn = `${pathname}${params.toString() ? `?${params}` : ""}`;
+  const rememberPosition = (songId: string) => {
+    const url = new URL(window.location.href);
+    url.hash = `song-${songId}`;
+    window.history.replaceState(window.history.state, "", url);
+  };
+  useEffect(() => {
+    if (!window.location.hash.startsWith("#song-")) return;
+    const id = window.location.hash.slice(1);
+    const timer = window.setTimeout(() => {
+      document.getElementById(id)?.scrollIntoView({ block: "center" });
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, []);
   return (
     <div className="song-list-v44">
       <div className="song-list-controls">
@@ -103,6 +125,8 @@ export function SongsBulkList({
       </div>
       <div className="song-rows-v44">
         {songs.map((song) => {
+          const returnTo = `${listReturn}#song-${song.id}`;
+          const detailHref = `/songs/${song.id}?returnTo=${encodeURIComponent(returnTo)}`;
           const primary =
             (song.song_sources || []).find((s) => s.song_collections?.id === params.get("collection")) ||
             song.song_sources?.[0];
@@ -115,6 +139,7 @@ export function SongsBulkList({
           const review = (song.song_files || []).some((f) => f.import_status === "needs_review");
           return (
             <article
+              id={`song-${song.id}`}
               key={song.id}
               className={`song-library-row collection-colored${selected.has(song.id) ? " is-selected" : ""}`}
               style={collectionStyle(sourceColor)}
@@ -138,7 +163,12 @@ export function SongsBulkList({
                   <Icon name="music" size={20} />
                 </span>
               )}
-              <Link prefetch={false} className="song-library-content" href={`/songs/${song.id}`}>
+              <Link
+                prefetch={false}
+                className="song-library-content"
+                href={detailHref}
+                onClick={() => rememberPosition(song.id)}
+              >
                 <span className="song-library-title">{song.title}</span>
                 <span className="song-library-meta">
                   {sources.length ? (
@@ -159,6 +189,22 @@ export function SongsBulkList({
                     <span className="review-indicator">
                       <i />
                       De verificat
+                    </span>
+                  ) : null}
+                  {song.scheduled_programs?.length ? (
+                    <span
+                      className="scheduled-program-indicator"
+                      title={song.scheduled_programs
+                        .map(
+                          (program) =>
+                            `${program.program_kind === "rehearsal" ? "Repetiție" : "Program"}: ${program.title}${program.is_backup ? " · backup" : ""}`,
+                        )
+                        .join("\n")}
+                    >
+                      ✓ În{" "}
+                      {song.scheduled_programs.length === 1
+                        ? "program"
+                        : `${song.scheduled_programs.length} programe`}
                     </span>
                   ) : null}
                 </span>
@@ -205,10 +251,11 @@ export function SongsBulkList({
                 {canManage ? <AssignSongCategory songId={song.id} categories={categories} /> : null}
                 <Link
                   prefetch={false}
-                  href={`/songs/${song.id}/present`}
+                  href={`/songs/${song.id}/present?returnTo=${encodeURIComponent(returnTo)}`}
                   className="song-present-button"
                   title="Prezintă cântarea"
                   aria-label={`Prezintă ${song.title}`}
+                  onClick={() => rememberPosition(song.id)}
                 >
                   <Icon name="play" size={16} />
                 </Link>
@@ -217,6 +264,7 @@ export function SongsBulkList({
                     songId={song.id}
                     songTitle={song.title}
                     defaultKey={song.default_key}
+                    existingMeetingIds={(song.scheduled_programs || []).map((program) => program.id)}
                     compact
                     sourceOptions={(song.song_sources || [])
                       .filter(

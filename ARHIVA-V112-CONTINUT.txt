@@ -1,0 +1,23 @@
+SongApp v112 / 0.41.0
+
+Arhivă completă, nu patch. Include integral v111.
+
+Include:
+- textul introdus în căutare nu mai poate fi înlocuit de un răspuns mai vechi al paginii;
+- scrierea compusă, autocorectarea și tastaturile mobile sunt tratate fără căutări intermediare incorecte;
+- Back/Forward actualizează corect câmpul, fără să piardă textul aflat încă în curs de scriere;
+- căutările tratează %, _ și alte caractere ca text literal, nu ca wildcard SQL;
+- rezultatele prioritizează numărul exact, titlul exact, începutul titlului, titlul parțial, sursa și apoi versurile;
+- câmpurile de căutare din bibliotecă, program și propunerile publice au comportament mobil coerent;
+- pe mobil, câmpul principal folosește 16 px pentru a evita zoomul automat și deplasarea cursorului;
+- toate remedierile din v111: salvare versuri, ieșire din prezentare, revenire în listă, marcarea pieselor planificate și loader de siguranță;
+- codul sursă, testele, documentația și SQL-ul necesar.
+
+Nu include:
+- node_modules;
+- .next sau dist-worker;
+- .env.local ori alte secrete;
+- cache-uri locale.
+
+Actualizare SQL necesară:
+supabase/updates/UPDATE-V112.sql

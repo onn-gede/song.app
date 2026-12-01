@@ -241,6 +241,9 @@ export function SongPresentation({
     >
       {!projectionMode ? (
         <>
+          <Link className="presentation-mobile-exit" href={exitHref} aria-label="Ieși din prezentare">
+            Ieșire
+          </Link>
           <button
             className="presentation-fullscreen-reveal"
             type="button"

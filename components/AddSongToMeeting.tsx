@@ -21,12 +21,14 @@ export function AddSongToMeeting({
   defaultKey = "",
   compact = false,
   sourceOptions = [],
+  existingMeetingIds = [],
 }: {
   songId: string;
   songTitle: string;
   defaultKey?: string | null;
   compact?: boolean;
   sourceOptions?: { id: string; name: string; number: string | null; color?: string | null }[];
+  existingMeetingIds?: string[];
 }) {
   const receipt = useRef<{ key: string; id: string } | null>(null);
   const requestId = useRef("");
@@ -212,7 +214,12 @@ export function AddSongToMeeting({
                   {meetings.map((meeting) => (
                     <div className="row compact-row" key={meeting.id}>
                       <div className="row-main">
-                        <div className="row-title">{meeting.title}</div>
+                        <div className="row-title">
+                          {meeting.title}
+                          {existingMeetingIds.includes(meeting.id) ? (
+                            <span className="badge scheduled-program-badge">Deja adăugată</span>
+                          ) : null}
+                        </div>
                         <div className="muted small">
                           {formatDateTime(meeting.meeting_date)}{" "}
                           <MeetingStatusBadge

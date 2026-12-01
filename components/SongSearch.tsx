@@ -20,11 +20,17 @@ export function SongSearch({
   const [results, setResults] = useState<SongSearchResult[]>([]);
   const [recent, setRecent] = useState<Record<string, RecentUsage>>(initialRecent || {});
   const [loading, setLoading] = useState(false);
+  const [composing, setComposing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     const trimmed = query.trim();
     let cancelled = false;
+
+    if (composing) {
+      setLoading(false);
+      return;
+    }
 
     if (trimmed.length < 2) {
       setResults([]);
@@ -57,7 +63,7 @@ export function SongSearch({
       cancelled = true;
       window.clearTimeout(handle);
     };
-  }, [query, initialRecent]);
+  }, [query, initialRecent, composing]);
 
   const helper = useMemo(() => {
     if (query.trim().length < 2) return "Caută după titlu, versuri, cuvinte fără diacritice sau număr.";
@@ -70,8 +76,18 @@ export function SongSearch({
       <input
         aria-label="Caută în biblioteca de cântări"
         className="input big-search"
+        type="search"
+        inputMode="search"
+        enterKeyHint="search"
+        autoComplete="off"
+        maxLength={160}
         value={query}
         onChange={(event) => setQuery(event.target.value)}
+        onCompositionStart={() => setComposing(true)}
+        onCompositionEnd={(event) => {
+          setQuery(event.currentTarget.value);
+          setComposing(false);
+        }}
         placeholder="Caută o cântare... ex: 352, Isus, har, cruce, furtuni"
         autoFocus={autofocus}
       />

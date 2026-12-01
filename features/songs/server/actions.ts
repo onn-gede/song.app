@@ -8,6 +8,7 @@ import { buildStableBibleSourceUrl, getLocalFreeBibleText } from "@/lib/freeBibl
 import { stripRepeatedSongTitleLines } from "@/lib/songTextCleanup";
 import { normalizeMusicalKey } from "@/lib/musical-key";
 import { normalizeYouTubeUrl } from "@/lib/youtube";
+import { safeSongReturnPath, songDetailHref } from "@/lib/return-path";
 
 function readString(formData: FormData, key: string) {
   return String(formData.get(key) || "").trim();
@@ -30,6 +31,7 @@ export async function updateSongMetadataAction(formData: FormData) {
   await requireProfile("editor");
   const songId = readString(formData, "song_id");
   const title = readString(formData, "title");
+  const returnTo = safeSongReturnPath(readString(formData, "return_to"));
   const categoryIds = formData
     .getAll("category_ids")
     .map((value) => String(value))
@@ -91,7 +93,7 @@ export async function updateSongMetadataAction(formData: FormData) {
   revalidatePath("/songs");
   revalidatePath(`/songs/${songId}`);
   refresh();
-  redirect(`/songs/${songId}`);
+  redirect(songDetailHref(songId, returnTo));
 }
 
 export async function confirmSongLyricsAction(formData: FormData) {
@@ -123,6 +125,7 @@ function normalizeSectionType(value: string) {
 export async function updateSongLyricsAction(formData: FormData) {
   await requireProfile("editor");
   const songId = readString(formData, "song_id");
+  const returnTo = safeSongReturnPath(readString(formData, "return_to"));
   const title = readString(formData, "title");
   const structure = readNullableString(formData, "structure");
   const importStatus = readString(formData, "import_status") || "needs_review";
@@ -199,7 +202,7 @@ export async function updateSongLyricsAction(formData: FormData) {
   revalidatePath(`/songs/${songId}`);
   revalidatePath(`/songs/${songId}/lyrics`);
   refresh();
-  redirect(`/songs/${songId}`);
+  redirect(songDetailHref(songId, returnTo));
 }
 
 function buildReferenceLabel(book: string, chapter: number, verseStart: number, verseEnd: number | null) {

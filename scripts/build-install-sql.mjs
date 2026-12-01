@@ -247,3 +247,13 @@ fs.writeFileSync(
   "-- Actualizare v109 peste v108. Adaugă confirmarea sigură a versurilor deja corecte și o include în backup.\n" +
     read("073_v109_lyrics_confirmation.sql"),
 );
+fs.writeFileSync(
+  "supabase/updates/UPDATE-V110.sql",
+  "-- Actualizare v110 peste v109. Extinde în siguranță lista mobilă fără paginare.\n" +
+    read("074_v110_library_mobile_filters.sql"),
+);
+fs.writeFileSync(
+  "supabase/updates/UPDATE-V112.sql",
+  "-- Actualizare v112 peste v110/v111. Stabilizează căutarea și prioritizează potrivirile exacte.\n" +
+    read("075_v112_search_stability.sql"),
+);

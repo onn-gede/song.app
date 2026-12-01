@@ -1,16 +1,36 @@
 "use client";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   DEFAULT_LIBRARY_SORT,
   LIBRARY_FILTER_COOKIE,
   LIBRARY_FILTER_STORAGE_KEY,
+  libraryFilterSearchParams,
+  reconcileLibraryRouteValues,
   serializeLibraryFilters,
   type LibraryFilterValues,
 } from "@/lib/library";
 import { Icon } from "./Icon";
 type Option = { id: string; name: string; short_code?: string | null };
 type Values = LibraryFilterValues;
+
+function valuesFromRoute(params: ReturnType<typeof useSearchParams>, initialFilters: Values): Values {
+  return {
+    q: params.get("q") ?? initialFilters.q,
+    collection: params.get("collection") ?? initialFilters.collection,
+    category: params.get("category") ?? initialFilters.category,
+    key: params.get("key") ?? initialFilters.key,
+    number: params.get("number") ?? initialFilters.number,
+    status: params.get("status") ?? initialFilters.status,
+    sort: params.get("sort") ?? initialFilters.sort,
+    view: params.get("view") === "all" || initialFilters.view === "all" ? "all" : "paged",
+  };
+}
+
+function sameValues(left: Values, right: Values) {
+  return (Object.keys(left) as Array<keyof Values>).every((key) => left[key] === right[key]);
+}
+
 export function LibraryToolbar({
   collections,
   categories,
@@ -27,61 +47,73 @@ export function LibraryToolbar({
   const params = useSearchParams(),
     router = useRouter();
   const signature = params.toString();
-  const initial = (): Values => ({
-    q: params.get("q") ?? initialFilters.q,
-    collection: params.get("collection") ?? initialFilters.collection,
-    category: params.get("category") ?? initialFilters.category,
-    key: params.get("key") ?? initialFilters.key,
-    number: params.get("number") ?? initialFilters.number,
-    status: params.get("status") ?? initialFilters.status,
-    sort: params.get("sort") ?? initialFilters.sort,
-    view: params.get("view") === "all" || initialFilters.view === "all" ? "all" : "paged",
-  });
-  const [values, setValues] = useState<Values>(initial);
+  const [values, setValues] = useState<Values>(() => valuesFromRoute(params, initialFilters));
   const [advanced, setAdvanced] = useState(!!(params.get("number") || params.get("status")));
+  const [composing, setComposing] = useState(false);
   const [pending, start] = useTransition();
   const first = useRef(true);
+  const valuesRef = useRef(values);
+  const queryDraftChanged = useRef(false);
+  const acceptRouteQuery = useRef(false);
   const submittedQuery = useRef(params.get("q") || "");
   const input = useRef<HTMLInputElement>(null);
-  const persist = (next: Values) => {
+  const persist = useCallback((next: Values) => {
     const serialized = serializeLibraryFilters(next);
     try {
       localStorage.setItem(LIBRARY_FILTER_STORAGE_KEY, serialized);
     } catch {}
     document.cookie = `${LIBRARY_FILTER_COOKIE}=${serialized}; Path=/; Max-Age=31536000; SameSite=Lax`;
-  };
+  }, []);
   useEffect(() => {
-    submittedQuery.current = params.get("q") || "";
-    const next = initial();
-    setValues(next);
+    const allowHistoryQuery = () => {
+      acceptRouteQuery.current = true;
+    };
+    window.addEventListener("popstate", allowHistoryQuery);
+    return () => window.removeEventListener("popstate", allowHistoryQuery);
+  }, []);
+  useEffect(() => {
+    const routeValues = valuesFromRoute(params, initialFilters);
+    const preserveQueryDraft =
+      queryDraftChanged.current && !acceptRouteQuery.current && routeValues.q !== valuesRef.current.q;
+    const next = reconcileLibraryRouteValues(valuesRef.current, routeValues, preserveQueryDraft);
+    if (!preserveQueryDraft) {
+      submittedQuery.current = routeValues.q;
+      queryDraftChanged.current = false;
+    }
+    acceptRouteQuery.current = false;
+    valuesRef.current = next;
+    setValues((current) => (sameValues(current, next) ? current : next));
     persist(next);
-    // `initialFilters` is refreshed by the server when the URL changes.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [signature]);
-  const navigate = (next: Values) => {
-    submittedQuery.current = next.q;
-    persist(next);
-    const p = new URLSearchParams();
-    for (const [k, v] of Object.entries(next))
-      if (v.trim() && !(k === "view" && v === "paged")) p.set(k, v.trim());
-    p.set("page", "1");
-    start(() => router.replace(`/songs?${p}`, { scroll: false }));
-  };
+  }, [initialFilters, params, persist, signature]);
+  const navigate = useCallback(
+    (next: Values) => {
+      valuesRef.current = next;
+      submittedQuery.current = next.q;
+      persist(next);
+      const search = libraryFilterSearchParams(next);
+      start(() => router.replace(`/songs?${search}`, { scroll: false }));
+    },
+    [persist, router],
+  );
   useEffect(() => {
     if (first.current) {
       first.current = false;
       return;
     }
-    if (values.q === submittedQuery.current) return;
-    const timer = setTimeout(() => navigate(values), 450);
-    return () => clearTimeout(timer);
-  }, [values.q]);
+    if (composing || values.q === submittedQuery.current) return;
+    const query = values.q;
+    const timer = window.setTimeout(() => navigate({ ...valuesRef.current, q: query }), 450);
+    return () => window.clearTimeout(timer);
+  }, [composing, navigate, values.q]);
   const change = (key: keyof Values, value: string, apply = true) => {
-    const next = { ...values, [key]: value };
+    const next = { ...valuesRef.current, [key]: value };
+    if (key === "q") queryDraftChanged.current = true;
+    valuesRef.current = next;
     setValues(next);
     if (apply) navigate(next);
   };
   const clear = () => {
+    queryDraftChanged.current = true;
     const next: Values = {
       q: "",
       collection: defaultCollection,
@@ -92,6 +124,7 @@ export function LibraryToolbar({
       sort: DEFAULT_LIBRARY_SORT,
       view: "paged",
     };
+    valuesRef.current = next;
     setValues(next);
     navigate(next);
   };
@@ -140,16 +173,28 @@ export function LibraryToolbar({
       aria-label="Caută și filtrează cântările"
       onSubmit={(e) => {
         e.preventDefault();
-        navigate(values);
+        navigate(valuesRef.current);
       }}
     >
       <div className="library-search-v44">
         <Icon name="search" size={22} />
         <input
           ref={input}
-          maxLength={300}
+          type="search"
+          inputMode="search"
+          enterKeyHint="search"
+          autoComplete="off"
+          maxLength={160}
           value={values.q}
           onChange={(e) => change("q", e.target.value, false)}
+          onCompositionStart={() => setComposing(true)}
+          onCompositionEnd={(event) => {
+            queryDraftChanged.current = true;
+            const next = { ...valuesRef.current, q: event.currentTarget.value };
+            valuesRef.current = next;
+            setValues(next);
+            setComposing(false);
+          }}
           placeholder="Caută după titlu, versuri sau număr…"
           aria-label="Caută în bibliotecă"
         />
