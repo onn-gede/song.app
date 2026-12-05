@@ -30,16 +30,19 @@ export function PresentationLaunchButton({
   label = "Prezintă",
   className = "btn secondary",
   icon = true,
+  shortcutOnly = false,
 }: {
   href: string;
   label?: string;
   className?: string;
   icon?: boolean;
+  shortcutOnly?: boolean;
 }) {
   const dialog = useRef<HTMLDialogElement>(null),
     trigger = useRef<HTMLButtonElement>(null);
   const popupRef = useRef<Window | null>(null),
     channelRef = useRef<BroadcastChannel | null>(null);
+  const launchedHref = useRef("");
   const [open, setOpen] = useState(false),
     [loading, setLoading] = useState(false),
     [screens, setScreens] = useState<ScreenChoice[]>([]),
@@ -91,9 +94,6 @@ export function PresentationLaunchButton({
   useEffect(
     () => () => {
       channelRef.current?.close();
-      try {
-        popupRef.current?.close();
-      } catch {}
     },
     [],
   );
@@ -168,6 +168,7 @@ export function PresentationLaunchButton({
       };
     channelRef.current = broadcast;
     popupRef.current = popup;
+    launchedHref.current = href;
     setProjection({ channel, index: 0, total: 0, flash: false });
     if (screen)
       try {
@@ -182,19 +183,19 @@ export function PresentationLaunchButton({
   }
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "F5") return;
-      event.preventDefault();
-      if (event.shiftKey) {
-        window.location.assign(href);
+      if (event.key !== "F5" || event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey)
         return;
-      }
-      if (projection) {
+      if (event.shiftKey !== shortcutOnly) return;
+      if (!shortcutOnly && trigger.current !== document.querySelector("[data-presentation-launch]")) return;
+      event.preventDefault();
+      if (projection && launchedHref.current === href) {
         send("first");
         try {
           popupRef.current?.focus();
         } catch {}
         return;
       }
+      if (projection) closeProjection();
       try {
         const saved = JSON.parse(localStorage.getItem(LAST_SCREEN_KEY) || "null") as ScreenChoice | null;
         if (
@@ -208,14 +209,25 @@ export function PresentationLaunchButton({
           return;
         }
       } catch {}
+      if (shortcutOnly) {
+        launch();
+        return;
+      }
       void inspect();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [href, projection]);
+  }, [href, projection, shortcutOnly]);
   return (
     <>
-      <button ref={trigger} type="button" className={className} onClick={() => void inspect()}>
+      <button
+        hidden={shortcutOnly}
+        data-presentation-launch={shortcutOnly ? undefined : "true"}
+        ref={trigger}
+        type="button"
+        className={shortcutOnly ? undefined : className}
+        onClick={() => void inspect()}
+      >
         {icon ? <Icon name="play" size={16} /> : null}
         {label}
       </button>
@@ -330,7 +342,7 @@ export function PresentationLaunchButton({
               Deschide proiecția separată <kbd>F5</kbd>
             </button>
             <a className="btn secondary" href={href}>
-              Deschide în acest tab <kbd>Shift+F5</kbd>
+              Deschide în acest tab
             </a>
           </div>
         </dialog>

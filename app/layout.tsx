@@ -2,7 +2,8 @@ import { ConnectionStatus } from "@/components/ConnectionStatus";
 import { AuditPrintTracker } from "@/components/AuditPrintTracker";
 import type { Metadata, Viewport } from "next";
 import "./styles/index.css";
-import { InitialAppLoader } from "@/components/InitialAppLoader";
+import { SongSavedSignal } from "@/components/SongSavedSignal";
+import { ProjectionShortcuts } from "@/components/ProjectionShortcuts";
 import { NavigationLoadingOverlay } from "@/components/NavigationLoadingOverlay";
 import { Suspense } from "react";
 
@@ -25,9 +26,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="ro" style={{ backgroundColor: "#f5f7f1" }}>
       <body style={{ backgroundColor: "#f5f7f1" }}>
-        <InitialAppLoader />
         <Suspense fallback={null}>
           <NavigationLoadingOverlay />
+          <SongSavedSignal />
+          <ProjectionShortcuts />
         </Suspense>
         <ConnectionStatus />
         {children}

@@ -81,6 +81,9 @@ export function SongPresentation({
   }, [slides, fallbackLyrics, lyricsOnly]);
 
   const [index, setIndex] = useState(0);
+  useEffect(() => {
+    setIndex((value) => clamp(value, 0, Math.max(0, allSlides.length - 1)));
+  }, [allSlides.length]);
   const [fontScale, setFontScale] = useState(105);
   const [controlsVisible, setControlsVisible] = useState(false);
   const [flash, setFlash] = useState(false);
@@ -91,6 +94,31 @@ export function SongPresentation({
     if (previousSlides.current !== null && previousSlides.current !== contentVersion) setFlash(true);
     previousSlides.current = contentVersion;
   }, [contentVersion]);
+  useEffect(() => {
+    let timer: number | undefined;
+    const receive = (message: { type?: string; songId?: string }) => {
+      if (message?.type !== "lyrics-saved" || (!live && message.songId !== songId)) return;
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => router.refresh(), 80);
+    };
+    let channel: BroadcastChannel | null = null;
+    try {
+      channel = new BroadcastChannel("songapp-song-updates");
+      channel.onmessage = (event) => receive(event.data);
+    } catch {}
+    const storage = (event: StorageEvent) => {
+      if (event.key !== "songapp:lyrics-saved" || !event.newValue) return;
+      try {
+        receive(JSON.parse(event.newValue));
+      } catch {}
+    };
+    window.addEventListener("storage", storage);
+    return () => {
+      window.clearTimeout(timer);
+      channel?.close();
+      window.removeEventListener("storage", storage);
+    };
+  }, [songId, live, router]);
   useEffect(() => {
     if (!live) return;
     const update = () => {

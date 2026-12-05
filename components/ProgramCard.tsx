@@ -94,6 +94,7 @@ export function ProgramCard({
     <div
       className={`program-item-v10 ${changed ? "recent-program-change" : ""} ${!item.song_id ? "program-item-moment" : ""} ${item.is_backup ? "program-item-backup" : ""} ${recentLabel ? "program-item-warning" : ""} ${isDragging ? "is-dragging" : ""} ${isDropTarget ? "is-drop-target" : ""}`}
       data-item-id={item.id}
+      data-song-presentation={presentationHref || undefined}
       data-source-color={song ? source?.color || "unassigned" : undefined}
       style={song ? collectionStyle(source) : momentStyle(item)}
     >

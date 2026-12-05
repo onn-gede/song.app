@@ -68,6 +68,7 @@ export default async function SongPresentationPage({ params, searchParams }: Pag
       fallbackLyrics={song.lyrics_text}
       defaultKey={song.default_key}
       lyricsOnly
+      live
       returnHref={safeReturn}
       projectionMode={projection === "1" && !!channel}
       controlChannel={channel}

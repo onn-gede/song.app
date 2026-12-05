@@ -2671,3 +2671,8 @@ body {
   height: 16px;
   accent-color: #28624c;
 }
+/* Selection remains visible when launching the focused song with Shift+F5. */
+[data-projection-selected="true"] {
+  outline: 2px solid #337b5c;
+  outline-offset: 2px;
+}

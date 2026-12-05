@@ -38,6 +38,7 @@ export default async function PublicSongPresentationPage({ params, searchParams 
       fallbackLyrics={lyrics}
       defaultKey={item.selected_key || item.song.default_key}
       lyricsOnly
+      live
       returnHref={`/program/${slug}`}
       projectionMode={projection === "1" && !!channel}
       controlChannel={channel}

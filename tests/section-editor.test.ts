@@ -4,6 +4,7 @@ import {
   defaultSectionLabel,
   lyricsFromStructuredSections,
   splitSectionText,
+  splitEditableSection,
   structureFromSections,
 } from "../lib/section-editor";
 
@@ -32,4 +33,24 @@ test("import section helpers number verses, preserve named types and split blank
     lyricsFromStructuredSections(sections),
     "Linia unu\nLinia doi\n\nRefren text\n\nLinia trei\nLinia patru\n\nBridge text",
   );
+});
+
+test("editable sections keep single line breaks and move the cursor into a new blank continuation", () => {
+  assert.deepEqual(splitEditableSection("Primul vers\nAl doilea", 12), {
+    chunks: ["Primul vers\nAl doilea"],
+    part: 0,
+    offset: 12,
+  });
+  assert.deepEqual(splitEditableSection("Primul vers\n\n"), {
+    chunks: ["Primul vers", ""],
+    part: 1,
+    offset: 0,
+  });
+  assert.deepEqual(splitEditableSection("Unu\n\nDoi", 5), { chunks: ["Unu", "Doi"], part: 1, offset: 0 });
+  assert.deepEqual(splitEditableSection("Unu\n\nDoi", 4), { chunks: ["Unu", "Doi"], part: 1, offset: 0 });
+  assert.deepEqual(splitEditableSection("Unu\n\nDoi\n\nTrei"), {
+    chunks: ["Unu", "Doi", "Trei"],
+    part: 2,
+    offset: 4,
+  });
 });

@@ -67,6 +67,28 @@ export function splitSectionText(value: string) {
     .filter(Boolean);
 }
 
+// Keep the empty trailing block: pressing Enter twice at the end must create
+// an editable continuation, without consuming the next typed character.
+export function splitEditableSection(value: string, cursor = value.length) {
+  const text = value.replace(/\r\n?/g, "\n");
+  const separator = /\n[ \t]*\n+/g;
+  const chunks: string[] = [];
+  let start = 0,
+    part = 0,
+    offset = cursor;
+  for (const match of text.matchAll(separator)) {
+    chunks.push(text.slice(start, match.index));
+    const end = match.index + match[0].length;
+    if (cursor > match.index) {
+      part = chunks.length;
+      offset = Math.max(0, cursor - end);
+    }
+    start = end;
+  }
+  chunks.push(text.slice(start));
+  return { chunks, part, offset: Math.min(offset, chunks[part].length) };
+}
+
 export function normalizeStructuredSections(sections: StructuredSongSection[]) {
   let verse = 0;
   return sections.map((section, index) => ({

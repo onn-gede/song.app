@@ -190,10 +190,14 @@ export async function updateSongLyricsAction(formData: FormData) {
     if (fileError) throw new Error(fileError.message);
   }
 
+  revalidatePath(`/songs/${songId}/present`);
+  revalidatePath("/meetings", "layout");
+  revalidatePath("/program", "layout");
+  const savedSignal = `lyrics_saved=${songId}.${Date.now()}`;
   if (readBoolean(formData, "go_back_to_review")) {
     revalidatePath("/review");
     refresh();
-    redirect("/review");
+    redirect(`/review?${savedSignal}`);
   }
 
   revalidatePath("/dashboard");
@@ -202,7 +206,8 @@ export async function updateSongLyricsAction(formData: FormData) {
   revalidatePath(`/songs/${songId}`);
   revalidatePath(`/songs/${songId}/lyrics`);
   refresh();
-  redirect(songDetailHref(songId, returnTo));
+  const destination = songDetailHref(songId, returnTo);
+  redirect(`${destination}${destination.includes("?") ? "&" : "?"}${savedSignal}`);
 }
 
 function buildReferenceLabel(book: string, chapter: number, verseStart: number, verseEnd: number | null) {

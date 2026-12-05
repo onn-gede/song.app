@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent } from "
 import {
   defaultSectionLabel,
   sectionTypeOptions,
-  splitSectionText,
+  splitEditableSection,
   type StructuredSongSection,
 } from "@/lib/section-editor";
 
@@ -42,13 +42,37 @@ export function ImportSectionEditor({
 }) {
   const [items, setItems] = useState<EditorItem[]>(() =>
     relabel(
-      initial.map((section) => {
+      initial.map((section, index) => {
         const id = makeId();
-        return { ...section, editorId: id, groupId: id, autoLabel: true };
+        const sameLabel = section.section_label
+          ? initial
+              .slice(0, index)
+              .findIndex(
+                (previous) =>
+                  previous.section_type === section.section_type &&
+                  previous.section_label === section.section_label,
+              )
+          : -1;
+        return {
+          ...section,
+          editorId: id,
+          groupId: `initial-${sameLabel >= 0 ? sameLabel : index}`,
+          autoLabel: !section.section_label,
+        };
       }),
     ),
   );
   const dragged = useRef<number | null>(null);
+  const container = useRef<HTMLElement>(null);
+  const pendingFocus = useRef<{ index: number; offset: number } | null>(null);
+  useLayoutEffect(() => {
+    const target = pendingFocus.current;
+    if (!target) return;
+    pendingFocus.current = null;
+    const textarea = container.current?.querySelectorAll<HTMLTextAreaElement>("textarea")[target.index];
+    textarea?.focus();
+    textarea?.setSelectionRange(target.offset, target.offset);
+  }, [items]);
   function commit(next: EditorItem[]) {
     const ready = relabel(next);
     setItems(ready);
@@ -64,15 +88,17 @@ export function ImportSectionEditor({
     next.splice(to, 0, item);
     commit(next);
   }
-  function changeContent(index: number, value: string) {
-    const chunks = splitSectionText(value);
-    if (chunks.length > 1) {
+  function changeContent(index: number, value: string, cursor: number, composing = false) {
+    const split = splitEditableSection(value, cursor);
+    const chunks = split.chunks;
+    if (!composing && chunks.length > 1) {
       const current = items[index];
       const replacements = chunks.map((content, part) => ({
         ...current,
         editorId: part ? makeId() : current.editorId,
         content,
       }));
+      pendingFocus.current = { index: index + split.part, offset: split.offset };
       commit([...items.slice(0, index), ...replacements, ...items.slice(index + 1)]);
       return;
     }
@@ -95,7 +121,7 @@ export function ImportSectionEditor({
     commit(next);
   }
   return (
-    <section className="import-section-editor" aria-label="Structura versurilor">
+    <section ref={container} className="import-section-editor" aria-label="Structura versurilor">
       <div className="section-header-row">
         <div>
           <h3>Versuri pe secțiuni</h3>
@@ -181,7 +207,17 @@ export function ImportSectionEditor({
                 <AutoGrowingTextarea
                   value={item.content}
                   disabled={disabled}
-                  onChange={(event) => changeContent(index, event.target.value)}
+                  onChange={(event) =>
+                    changeContent(
+                      index,
+                      event.target.value,
+                      event.target.selectionStart,
+                      (event.nativeEvent as InputEvent).isComposing,
+                    )
+                  }
+                  onCompositionEnd={(event) =>
+                    changeContent(index, event.currentTarget.value, event.currentTarget.selectionStart)
+                  }
                 />
               </label>
             </div>
@@ -234,10 +270,12 @@ function AutoGrowingTextarea({
   value,
   disabled,
   onChange,
+  onCompositionEnd,
 }: {
   value: string;
   disabled: boolean;
   onChange: (event: ChangeEvent<HTMLTextAreaElement>) => void;
+  onCompositionEnd: React.CompositionEventHandler<HTMLTextAreaElement>;
 }) {
   const ref = useRef<HTMLTextAreaElement>(null),
     initialized = useRef(false);
@@ -262,6 +300,7 @@ function AutoGrowingTextarea({
       maxLength={100000}
       spellCheck={false}
       onChange={onChange}
+      onCompositionEnd={onCompositionEnd}
     />
   );
 }

@@ -143,6 +143,7 @@ export function SongsBulkList({
               key={song.id}
               className={`song-library-row collection-colored${selected.has(song.id) ? " is-selected" : ""}`}
               style={collectionStyle(sourceColor)}
+              data-song-presentation={`/songs/${song.id}/present?returnTo=${encodeURIComponent(returnTo)}`}
             >
               {selecting ? (
                 <label className="song-select-v44" aria-label={`Selectează ${song.title}`}>
