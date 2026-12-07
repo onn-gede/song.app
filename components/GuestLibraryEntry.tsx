@@ -2,7 +2,7 @@ import Link from "next/link";
 
 export function GuestLibraryEntry() {
   return (
-    <Link className="welcome-guest-card" href="/biblioteca">
+    <Link className="welcome-guest-card" href="/biblioteca" prefetch={false}>
       <span className="welcome-guest-icon" aria-hidden="true">
         ♪
       </span>

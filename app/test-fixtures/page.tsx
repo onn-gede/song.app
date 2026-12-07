@@ -1,3 +1,7 @@
+import { NativityNote, FestiveBrandMark } from "@/components/NativityDecor";
+import { WorkspaceShell } from "@/components/WorkspaceShell";
+import { PublicPrograms } from "@/components/PublicPrograms";
+import { CreateMeetingModal } from "@/components/CreateMeetingModal";
 import { GuestLibraryEntry } from "@/components/GuestLibraryEntry";
 import { notFound } from "next/navigation";
 import { cookies } from "next/headers";
@@ -20,6 +24,23 @@ export default async function FixturePage({
   const text = decodeURIComponent(jar.get("songapp_test_text")?.value || "Primul vers\nAl doilea vers");
   const revision = jar.get("songapp_test_revision")?.value || "0";
   const query = await searchParams;
+  if (query.screen === "nativity")
+    return (
+      <WorkspaceShell
+        sidebar={
+          <>
+            <FestiveBrandMark className="workspace-brand-mark" size={25} />
+            <NativityNote />
+          </>
+        }
+      >
+        <h1>Biblioteca echipei</h1>
+        <NativityNote />
+      </WorkspaceShell>
+    );
+  if (query.screen === "public-retry")
+    return <PublicPrograms initial={{ total: 0, page: 1, pageSize: 4, programs: [] }} failed />;
+  if (query.screen === "create-program") return <CreateMeetingModal />;
   if (query.screen === "guest-entry") return <GuestLibraryEntry />;
   if (query.screen === "launch")
     return <PresentationLaunchButton href="/test-fixtures?screen=projection&sample=1" />;

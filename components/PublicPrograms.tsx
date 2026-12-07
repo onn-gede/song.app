@@ -1,7 +1,6 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import { createPublicClient } from "@/lib/supabase/public";
 import { Icon } from "./Icon";
 export type PublicProgramPage = {
   total: number;
@@ -29,6 +28,7 @@ export function PublicPrograms({
   async function go() {
     setPending(true);
     try {
+      const { createPublicClient } = await import("@/lib/supabase/public");
       const { data, error } = await createPublicClient().rpc("list_public_programs_v66", {
         p_page: 1,
         p_page_size: 4,

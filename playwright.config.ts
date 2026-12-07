@@ -21,6 +21,9 @@ export default defineConfig({
   projects: [
     { name: "desktop-chromium", use: { ...devices["Desktop Chrome"] } },
     { name: "mobile-chromium", use: { ...devices["Pixel 7"] } },
+    ...(process.env.SONGAPP_WEBKIT === "1"
+      ? [{ name: "iphone-webkit", use: { ...devices["iPhone 13"], browserName: "webkit" as const } }]
+      : []),
   ],
   webServer: {
     command: "npm run dev -- --webpack --hostname 127.0.0.1 --port 3100",

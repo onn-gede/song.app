@@ -1,65 +1,19 @@
-import { SongUsageCorrection } from "@/components/SongUsageCorrection";
-import { UsageRefresh } from "@/components/UsageRefresh";
 import Link from "next/link";
-import { MeetingStatusBadge } from "@/components/MeetingStatus";
+import { Suspense } from "react";
 import { requireProfile, canEdit } from "@/lib/auth";
-import { formatDateTime } from "@/lib/format";
 import { Icon } from "@/components/Icon";
+import { UsageRefresh } from "@/components/UsageRefresh";
 import { CreateMeetingModal } from "@/components/CreateMeetingModal";
-import { PresentationLaunchButton } from "@/components/PresentationLaunchButton";
-import { currentTimeMs } from "@/lib/clock";
+import {
+  DashboardProgram,
+  DashboardStats,
+  DashboardRecentPrograms,
+  DashboardRecentSongs,
+} from "@/components/DashboardSections";
 export default async function DashboardPage() {
-  const { supabase, profile } = await requireProfile(),
-    editable = canEdit(profile.role);
-  const [
-    { data: counts, error: countsError },
-    { data: recentUsage },
-    { data: recentMeetings },
-    { data: next },
-  ] = await Promise.all([
-    supabase.rpc("dashboard_counts_v114"),
-    supabase.rpc("get_song_recent_usage", { days_back: 30 }).limit(5),
-    supabase
-      .from("meetings")
-      .select("id,title,meeting_date,status,program_kind")
-      .eq("is_template", false)
-      .order("created_at", { ascending: false })
-      .order("id", { ascending: false })
-      .limit(4),
-    supabase
-      .from("meetings")
-      .select("id,title,meeting_date,status,program_kind")
-      .eq("is_template", false)
-      .gt("meeting_date", new Date(currentTimeMs() - 7200000).toISOString())
-      .neq("status", "archived")
-      .order("meeting_date")
-      .limit(1)
-      .maybeSingle(),
-  ]);
-  if (countsError) throw new Error("Statisticile nu pot fi încărcate. Verifică UPDATE-V114.sql.");
-  const songsCount = counts?.songs,
-    meetingsCount = counts?.meetings,
-    collectionsCount = counts?.collections,
-    reviewCount = counts?.review;
-  const { data: nextShare } = next
-    ? await supabase
-        .from("meeting_share_links")
-        .select("public_slug")
-        .eq("meeting_id", next.id)
-        .eq("is_active", true)
-        .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`)
-        .limit(1)
-        .maybeSingle()
-    : { data: null };
+  const { profile } = await requireProfile();
+  const editable = canEdit(profile.role);
   const firstName = String(profile.full_name || "").split(/\s+/)[0];
-  const stats = [
-    { label: "Cântări în bibliotecă", value: songsCount || 0, href: "/songs", icon: "music" },
-    { label: "Programe pregătite", value: meetingsCount || 0, href: "/meetings", icon: "calendar" },
-    { label: "Colecții active", value: collectionsCount || 0, href: "/collections", icon: "folder" },
-    ...(editable
-      ? [{ label: "Importuri de verificat", value: reviewCount || 0, href: "/review", icon: "check" }]
-      : []),
-  ];
   return (
     <div className="dashboard-v44">
       <UsageRefresh />
@@ -72,45 +26,9 @@ export default async function DashboardPage() {
         {editable ? <CreateMeetingModal /> : null}
       </div>
       <div className="dashboard-feature-grid">
-        <section className="next-program-feature">
-          <div className="feature-kicker">
-            <Icon name="calendar" size={17} />
-            {next ? "Programul echipei" : "Programele echipei"}
-          </div>
-          <h2>{next?.title || "Un program bun începe cu o cântare."}</h2>
-          <p>
-            {next
-              ? formatDateTime(next.meeting_date)
-              : "Alege cântările și organizează momentele întâlnirii."}
-          </p>
-          {next ? (
-            <div className="inline-form next-program-badges">
-              <MeetingStatusBadge
-                date={next.meeting_date}
-                status={next.status}
-                initialNow={currentTimeMs()}
-              />
-              <span className="program-kind-text">
-                {next.program_kind === "rehearsal" ? "Repetiție" : "Program oficial"}
-              </span>
-            </div>
-          ) : null}
-          <div className="inline-form">
-            <Link href={next ? `/meetings/${next.id}` : "/meetings"} className="feature-primary">
-              {next ? "Deschide programul" : "Vezi programele"}
-              <Icon name="arrow" size={18} />
-            </Link>
-            {next ? (
-              <PresentationLaunchButton className="feature-secondary" href={`/meetings/${next.id}/present`} />
-            ) : null}
-            {nextShare ? (
-              <Link className="feature-secondary" href={`/program/${nextShare.public_slug}`}>
-                Vezi public
-              </Link>
-            ) : null}
-          </div>
-          <Icon name="music" size={150} className="feature-watermark" />
-        </section>
+        <Suspense fallback={<section className="next-program-feature" aria-label="Programul echipei" />}>
+          <DashboardProgram />
+        </Suspense>
         <Link href="/songs" className="library-feature-card">
           <span className="feature-icon">
             <Icon name="search" size={25} />
@@ -123,76 +41,16 @@ export default async function DashboardPage() {
           </span>
         </Link>
       </div>
-      <section className="dashboard-stats-v44" aria-label="Statistici aplicație">
-        {stats.map((s) => (
-          <Link href={s.href} className="dashboard-stat-v44" key={s.label}>
-            <Icon name={s.icon} size={20} />
-            <strong>{s.value.toLocaleString("ro-RO")}</strong>
-            <span>{s.label}</span>
-          </Link>
-        ))}
-      </section>
+      <Suspense fallback={null}>
+        <DashboardStats />
+      </Suspense>
       <div className="dashboard-lists-v44">
-        <section className="surface-v44">
-          <div className="surface-heading">
-            <div>
-              <span className="eyebrow">Organizare</span>
-              <h2>Programe recente</h2>
-            </div>
-            <Link href="/meetings" className="text-link-v44">
-              Vezi toate
-              <Icon name="arrow" size={16} />
-            </Link>
-          </div>
-          {recentMeetings?.length ? (
-            recentMeetings.map((m) => (
-              <Link key={m.id} href={`/meetings/${m.id}`} className="dashboard-list-row">
-                <span className="small-calendar">
-                  <Icon name="calendar" />
-                </span>
-                <span>
-                  <strong>{m.title}</strong>
-                  <small>
-                    {formatDateTime(m.meeting_date)} ·{" "}
-                    {m.program_kind === "rehearsal" ? "Repetiție" : "Program oficial"}
-                  </small>
-                  <MeetingStatusBadge date={m.meeting_date} status={m.status} initialNow={currentTimeMs()} />
-                </span>
-                <Icon name="chevron" size={18} />
-              </Link>
-            ))
-          ) : (
-            <p className="surface-empty">Programele create vor apărea aici.</p>
-          )}
-        </section>
-        <section className="surface-v44">
-          <div className="surface-heading">
-            <div>
-              <span className="eyebrow">Repertoriu</span>
-              <h2>Cântate recent</h2>
-            </div>
-            <span className="muted small">Ultimele 30 de zile</span>
-          </div>
-          {recentUsage?.length ? (
-            recentUsage.map((s: any) => (
-              <div key={s.song_id} className="dashboard-recent-row">
-                <Link href={`/songs/${s.song_id}`} className="dashboard-list-row">
-                  <span className="small-music">
-                    <Icon name="music" />
-                  </span>
-                  <span>
-                    <strong>{s.title}</strong>
-                    <small>{s.last_meeting_title || formatDateTime(s.last_used_at)}</small>
-                  </span>
-                  <span className="usage-pill">{s.times_used}×</span>
-                </Link>
-                {editable ? <SongUsageCorrection songId={s.song_id} title={s.title} compact /> : null}
-              </div>
-            ))
-          ) : (
-            <p className="surface-empty">Cântările folosite în programe vor apărea aici.</p>
-          )}
-        </section>
+        <Suspense fallback={null}>
+          <DashboardRecentPrograms />
+        </Suspense>
+        <Suspense fallback={null}>
+          <DashboardRecentSongs />
+        </Suspense>
       </div>
       {editable ? (
         <Link className="dashboard-import-banner" href="/import">

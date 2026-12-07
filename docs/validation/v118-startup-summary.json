@@ -1,0 +1,22 @@
+{
+  "measuredAt": "2026-12-07T14:22:28.077Z",
+  "scope": "Public login only; simulated devices; live timings include lab proxy; local Webpack comparison isolates code; no real phone testing",
+  "summary": [
+    {
+      "profile": "Pixel 7 / Chromium",
+      "jsBeforeBytes": 214111,
+      "jsAfterBytes": 155328,
+      "reductionPercent": 27.454451195875038,
+      "resourcesBefore": 24,
+      "resourcesAfter": 20
+    },
+    {
+      "profile": "iPhone 13 / WebKit",
+      "jsBeforeBytes": 214414,
+      "jsAfterBytes": 155569,
+      "reductionPercent": 27.44456985084929,
+      "resourcesBefore": 25,
+      "resourcesAfter": 21
+    }
+  ]
+}

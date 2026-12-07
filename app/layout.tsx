@@ -13,7 +13,10 @@ export const metadata: Metadata = {
   description: "Cântări, programe și wishlisturi pentru întâlnirile bisericii",
   applicationName: "SongApp BCBgiroc",
   appleWebApp: { capable: true, title: "SongApp", statusBarStyle: "default" },
-  icons: { apple: [{ url: "/icons/songapp-apple-180.png", sizes: "180x180", type: "image/png" }] },
+  icons: {
+    icon: [{ url: "/icons/songapp-nativity-v118-32.png", sizes: "32x32", type: "image/png" }],
+    apple: [{ url: "/icons/songapp-nativity-v118-180.png", sizes: "180x180", type: "image/png" }],
+  },
 };
 
 export const viewport: Viewport = {

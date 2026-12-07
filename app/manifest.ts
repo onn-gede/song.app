@@ -13,9 +13,14 @@ export default function manifest(): MetadataRoute.Manifest {
     background_color: "#f5f7f1",
     theme_color: "#245b40",
     icons: [
-      { src: "/icons/songapp-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
-      { src: "/icons/songapp-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
-      { src: "/icons/songapp-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+      { src: "/icons/songapp-nativity-v118-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
+      { src: "/icons/songapp-nativity-v118-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
+      {
+        src: "/icons/songapp-nativity-v118-512.png",
+        sizes: "512x512",
+        type: "image/png",
+        purpose: "maskable",
+      },
     ],
   };
 }

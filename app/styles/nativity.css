@@ -1,0 +1,128 @@
+/* Nativity season: static inline vectors, no animation or external fonts. */
+.festive-brand-mark {
+  position: relative;
+  overflow: visible;
+}
+.brand-string-lights {
+  position: absolute;
+  width: calc(100% + 12px);
+  height: 18px;
+  left: -6px;
+  top: -9px;
+  pointer-events: none;
+}
+.nativity-scene {
+  display: block;
+  width: 76px;
+  height: 50px;
+  flex: 0 0 auto;
+  color: #a37932;
+}
+.nativity-note {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: #365341;
+}
+.nativity-note strong {
+  display: block;
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.3;
+}
+.nativity-note span {
+  display: block;
+  font-size: 11px;
+  line-height: 1.5;
+  margin-top: 3px;
+  color: #687361;
+}
+.nativity-note small {
+  display: block;
+  font-size: 9px;
+  color: #8d7446;
+  margin-top: 2px;
+}
+.welcome-brand > .nativity-note {
+  margin-left: auto;
+  padding-left: 12px;
+  max-width: 325px;
+}
+.welcome-brand .nativity-note strong {
+  font-size: 13px;
+  letter-spacing: 0;
+  color: #365341;
+}
+.welcome-brand .nativity-note small {
+  font-size: 9px;
+  letter-spacing: 0;
+  text-transform: none;
+  font-weight: 400;
+}
+.workspace-sidebar-note > .nativity-note {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 7px;
+}
+.workspace-sidebar-note .nativity-scene {
+  width: 66px;
+  height: 43px;
+}
+.workspace-sidebar-note .nativity-note strong {
+  color: #365341;
+}
+.workspace-nativity-mark {
+  width: 38px;
+  height: 29px;
+  margin-left: auto;
+  margin-right: 12px;
+}
+@media (max-width: 600px) {
+  .welcome-brand > .nativity-note {
+    padding-left: 4px;
+    gap: 0;
+  }
+  .welcome-brand > .nativity-note > div {
+    display: none;
+  }
+  .welcome-brand > .nativity-note .nativity-scene {
+    width: 72px;
+    height: 47px;
+  }
+  .workspace-nativity-mark {
+    width: 30px;
+    height: 25px;
+    margin-right: 8px;
+  }
+}
+@media print {
+  .brand-string-lights,
+  .nativity-note,
+  .workspace-nativity-mark {
+    display: none !important;
+  }
+}
+.workspace-topbar {
+  gap: 12px;
+}
+.workspace-breadcrumb {
+  min-width: 0;
+  flex: 1;
+}
+.workspace-breadcrumb a,
+.workspace-breadcrumb-part {
+  min-width: 0;
+}
+.workspace-breadcrumb a {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.workspace-top-search {
+  flex-shrink: 0;
+}
+@media (max-width: 600px) {
+  .workspace-topbar {
+    gap: 8px;
+  }
+}

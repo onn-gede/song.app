@@ -24,6 +24,10 @@ const nextConfig: NextConfig = {
         ],
       },
       {
+        source: "/icons/songapp-nativity-v118-:size.png",
+        headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+      },
+      {
         source: "/images/bcb-giroc-welcome-v67-:size.webp",
         headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
       },

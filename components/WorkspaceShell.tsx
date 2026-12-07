@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
 import { Icon } from "./Icon";
+import { NativityScene } from "./NativityDecor";
 const labels: Record<string, string> = {
   dashboard: "Acasă",
   songs: "Cântări",
@@ -144,6 +145,7 @@ export function WorkspaceShell({ sidebar, children }: { sidebar: ReactNode; chil
               );
             })}
           </nav>
+          {!isPresentation ? <NativityScene className="workspace-nativity-mark" /> : null}
           <Link href="/songs" className="workspace-top-search">
             <Icon name="search" size={18} />
             <span>Caută o cântare</span>

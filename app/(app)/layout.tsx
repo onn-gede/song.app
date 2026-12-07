@@ -1,3 +1,4 @@
+import { FestiveBrandMark, NativityNote } from "@/components/NativityDecor";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requireProfile } from "@/lib/auth";
@@ -35,9 +36,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       sidebar={
         <>
           <Link href="/dashboard" className="workspace-brand" aria-label="SongApp BCBgiroc · Acasă">
-            <span className="workspace-brand-mark">
-              <Icon name="music" size={25} />
-            </span>
+            <FestiveBrandMark className="workspace-brand-mark" size={25} />
             <span>
               <strong>
                 SongApp<span className="brand-period">.</span>
@@ -47,12 +46,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           </Link>
           <AppNavigation role={profile.role} showExternalSync={process.env.ENABLE_EXTERNAL_SYNC === "true"} />
           <div className="workspace-sidebar-note">
-            <Icon name="music" size={28} />
-            <p>
-              Mai puțin timp de pregătire.
-              <br />
-              <strong>Mai mult loc pentru muzică.</strong>
-            </p>
+            <NativityNote />
           </div>
           <FreeShowConnectorStatus />
           <div className="workspace-user">

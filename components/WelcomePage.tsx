@@ -1,3 +1,5 @@
+import { FestiveBrandMark, NativityNote } from "./NativityDecor";
+import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { GuestLibraryEntry } from "./GuestLibraryEntry";
 import "@/app/styles/welcome.css";
@@ -21,24 +23,19 @@ export async function WelcomePage({ sessionExpired = false }: { sessionExpired?:
     if (profile?.is_active) redirect("/dashboard");
     inactive = true;
   }
-  const { data, error } = await createPublicClient().rpc("list_public_programs_v66", {
-    p_page: 1,
-    p_page_size: 4,
-  });
   return (
     <main className="welcome-v66">
       <div className="welcome-stage">
         <div className="welcome-frame">
           <header className="welcome-brand">
-            <span className="welcome-brand-mark">
-              <Icon name="music" size={27} />
-            </span>
+            <FestiveBrandMark className="welcome-brand-mark" size={27} />
             <span>
               <strong>
                 SongApp<span>.</span>
               </strong>
               <small>BCB Giroc</small>
             </span>
+            <NativityNote />
           </header>
           <div className="welcome-layout">
             <section className="welcome-login" aria-labelledby="welcome-login-heading">
@@ -77,10 +74,9 @@ export async function WelcomePage({ sessionExpired = false }: { sessionExpired?:
               </div>
               <GuestLibraryEntry />
             </section>
-            <PublicPrograms
-              initial={data || { total: 0, page: 1, pageSize: 4, programs: [] }}
-              failed={!!error}
-            />
+            <Suspense fallback={null}>
+              <WelcomePrograms />
+            </Suspense>
           </div>
           <footer className="welcome-footer">
             <span>SongApp BCBgiroc</span>
@@ -102,5 +98,15 @@ export async function WelcomePage({ sessionExpired = false }: { sessionExpired?:
         </picture>
       </div>
     </main>
+  );
+}
+
+async function WelcomePrograms() {
+  const { data, error } = await createPublicClient().rpc("list_public_programs_v66", {
+    p_page: 1,
+    p_page_size: 4,
+  });
+  return (
+    <PublicPrograms initial={data || { total: 0, page: 1, pageSize: 4, programs: [] }} failed={!!error} />
   );
 }
