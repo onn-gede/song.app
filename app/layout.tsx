@@ -4,6 +4,7 @@ import type { Metadata, Viewport } from "next";
 import "./styles/index.css";
 import { SongSavedSignal } from "@/components/SongSavedSignal";
 import { ProjectionShortcuts } from "@/components/ProjectionShortcuts";
+import { ProjectionController } from "@/components/ProjectionController";
 import { NavigationLoadingOverlay } from "@/components/NavigationLoadingOverlay";
 import { Suspense } from "react";
 
@@ -30,6 +31,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <NavigationLoadingOverlay />
           <SongSavedSignal />
           <ProjectionShortcuts />
+          <ProjectionController />
         </Suspense>
         <ConnectionStatus />
         {children}

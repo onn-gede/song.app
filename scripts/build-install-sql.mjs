@@ -257,3 +257,19 @@ fs.writeFileSync(
   "-- Actualizare v112 peste v110/v111. Stabilizează căutarea și prioritizează potrivirile exacte.\n" +
     read("075_v112_search_stability.sql"),
 );
+fs.writeFileSync(
+  "supabase/updates/UPDATE-V114.sql",
+  "-- Actualizare v114.1 peste v112/v113/v114, pe proiectul SongApp existent. Păstrează datele.\n" +
+    read("20261205201330_v114_security_performance.sql") +
+    "\n" +
+    read("20261205210637_v114_1_navigation_audit.sql"),
+);
+fs.writeFileSync(
+  "supabase/updates/UPDATE-V115.sql",
+  "-- Actualizare v115 peste v112/v113/v114/v114.1. Include corecțiile anterioare și biblioteca guest.\n" +
+    read("20261205201330_v114_security_performance.sql") +
+    "\n" +
+    read("20261205210637_v114_1_navigation_audit.sql") +
+    "\n" +
+    read("20261206180824_v115_guest_library.sql"),
+);

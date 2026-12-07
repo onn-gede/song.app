@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { SongSectionsEditor } from "@/components/SongSectionsEditor";
-import { updateSongLyricsAction } from "@/features/songs/server/actions";
+import { LyricsSaveForm } from "@/components/LyricsSaveForm";
 import { safeSongReturnPath, songDetailHref } from "@/lib/return-path";
 
 type PageProps = {
@@ -37,13 +37,8 @@ export default async function SongLyricsReviewPage({ params, searchParams }: Pag
   const returnTo = safeSongReturnPath((await searchParams).returnTo);
   const supabase = await createClient();
 
-  const [{ data: song }, { data: sections }, { data: files }, { data: sources }] = await Promise.all([
-    supabase.from("songs").select("id,title,structure,lyrics_text").eq("id", id).single(),
-    supabase
-      .from("song_sections")
-      .select("id,section_type,section_label,position,content")
-      .eq("song_id", id)
-      .order("position"),
+  const [{ data: edit, error: editError }, { data: files }, { data: sources }] = await Promise.all([
+    supabase.rpc("get_song_edit_v114", { p_song: id }),
     supabase
       .from("song_files")
       .select("id,file_name,import_status,parsed_text,parser_notes,created_at")
@@ -55,6 +50,9 @@ export default async function SongLyricsReviewPage({ params, searchParams }: Pag
       .eq("song_id", id),
   ]);
 
+  if (editError) throw new Error("Editorul nu poate fi încărcat. Verifică UPDATE-V114.sql.");
+  const song = edit?.song;
+  const sections = edit?.sections;
   if (!song) notFound();
 
   const sourceFile = (files || [])[0] as any;
@@ -80,6 +78,11 @@ export default async function SongLyricsReviewPage({ params, searchParams }: Pag
           </div>
         </div>
         <div className="inline-form">
+          {returnTo && /^\/(meetings|program)\//.test(returnTo) ? (
+            <Link className="btn secondary" href={returnTo}>
+              ← Înapoi la program
+            </Link>
+          ) : null}
           <Link className="btn secondary" href="/review">
             Importuri
           </Link>
@@ -89,8 +92,9 @@ export default async function SongLyricsReviewPage({ params, searchParams }: Pag
         </div>
       </div>
 
-      <form id="song-lyrics-form" action={updateSongLyricsAction} className="grid review-layout">
+      <LyricsSaveForm mobileReturnHref={returnTo || songDetailHref(song.id)}>
         <input type="hidden" name="song_id" value={song.id} />
+        <input type="hidden" name="expected_revision" value={song.content_revision_v114} />
         {returnTo ? <input type="hidden" name="return_to" value={returnTo} /> : null}
 
         <section className="card form-grid">
@@ -119,7 +123,7 @@ export default async function SongLyricsReviewPage({ params, searchParams }: Pag
             </select>
           </label>
           <div className="inline-form">
-            <button className="btn mobile-primary-save lyrics-mobile-save" type="submit">
+            <button className="btn lyrics-desktop-save" type="submit">
               Salvează versurile
             </button>
             <label className="check-inline">
@@ -153,7 +157,7 @@ export default async function SongLyricsReviewPage({ params, searchParams }: Pag
         <section className="card review-main-card">
           <SongSectionsEditor sections={initialSections as any[]} songTitle={song.title} />
         </section>
-      </form>
+      </LyricsSaveForm>
     </>
   );
 }

@@ -3384,40 +3384,6 @@ body {
     opacity: 1;
   }
 }
-.initial-app-loader {
-  position: fixed;
-  inset: 0;
-  z-index: 30000;
-  display: grid;
-  place-content: center;
-  justify-items: center;
-  gap: 8px;
-  transition:
-    opacity 0.12s ease,
-    visibility 0.12s ease;
-}
-.initial-app-loader.is-ready {
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-}
-.initial-app-loader > span {
-  display: grid;
-  place-items: center;
-  width: 48px;
-  height: 48px;
-  border-radius: 14px;
-  background: #245b40;
-  color: white;
-  font-size: 24px;
-}
-.initial-app-loader > i {
-  width: 72px;
-  height: 3px;
-  border-radius: 3px;
-  background: linear-gradient(90deg, #245b40 0 35%, #dfe9df 35%);
-  animation: boot-progress 0.9s ease-in-out infinite alternate;
-}
 .workspace-route-loading span {
   font-size: 12px;
   color: #78837a;
@@ -4445,28 +4411,6 @@ body {
 }
 .app-loader-content small {
   color: #7b897d;
-}
-.initial-app-loader.app-global-loader {
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-  animation: loader-delayed-reveal 0.01s linear 1.8s forwards;
-  transition:
-    opacity 0.22s ease,
-    visibility 0.22s ease;
-}
-.initial-app-loader.app-global-loader.is-ready {
-  animation: none !important;
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-}
-@keyframes loader-delayed-reveal {
-  to {
-    opacity: 1;
-    visibility: visible;
-    pointer-events: auto;
-  }
 }
 
 @media (max-width: 720px) {

@@ -2,7 +2,7 @@
 
 Aplicație internă pentru biblioteca de cântări, pregătirea programelor, prezentare live, importuri, wishlisturi și integrarea locală cu FreeShow.
 
-Versiunea surselor: **v105 / 0.34.0**. Validarea se face local; publicarea în Git și deploy-ul sunt pași separați și expliciți.
+Versiunea surselor: **v116.1 / 0.45.1**. Pentru actualizarea existentă, începe cu `CITESTE-MAI-INTAI-V116.1.md`. Validarea se face local; publicarea în Git și deploy-ul sunt pași separați și expliciți.
 
 ## Pornire locală
 

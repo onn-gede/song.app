@@ -12,21 +12,12 @@ export default async function DashboardPage() {
   const { supabase, profile } = await requireProfile(),
     editable = canEdit(profile.role);
   const [
-    { count: songsCount },
-    { count: meetingsCount },
-    { count: collectionsCount },
-    { count: reviewCount },
+    { data: counts, error: countsError },
     { data: recentUsage },
     { data: recentMeetings },
     { data: next },
   ] = await Promise.all([
-    supabase.from("songs").select("id", { count: "exact", head: true }).eq("is_active", true),
-    supabase.from("meetings").select("id", { count: "exact", head: true }).eq("is_template", false),
-    supabase.from("song_collections").select("id", { count: "exact", head: true }).eq("is_active", true),
-    supabase
-      .from("song_files")
-      .select("id", { count: "exact", head: true })
-      .eq("import_status", "needs_review"),
+    supabase.rpc("dashboard_counts_v114"),
     supabase.rpc("get_song_recent_usage", { days_back: 30 }).limit(5),
     supabase
       .from("meetings")
@@ -45,6 +36,11 @@ export default async function DashboardPage() {
       .limit(1)
       .maybeSingle(),
   ]);
+  if (countsError) throw new Error("Statisticile nu pot fi încărcate. Verifică UPDATE-V114.sql.");
+  const songsCount = counts?.songs,
+    meetingsCount = counts?.meetings,
+    collectionsCount = counts?.collections,
+    reviewCount = counts?.review;
   const { data: nextShare } = next
     ? await supabase
         .from("meeting_share_links")

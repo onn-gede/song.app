@@ -290,6 +290,9 @@ export default async function PublicProgramPage({ params }: PageProps) {
             ) : null}
           </div>
           <div className="inline-form print-hide">
+            <Link className="btn secondary" href="/biblioteca">
+              Biblioteca de cântări
+            </Link>
             <Link className="btn secondary" href="/login">
               Autentificare
             </Link>

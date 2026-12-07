@@ -200,8 +200,21 @@ export default async function SongDetailPage({ params, searchParams }: PageProps
                 Versete
               </Link>
             ) : null}
-            <Link className="btn secondary btn-compact" href={withReturn(`/songs/${song.id}/present`)}>
+            <Link
+              title="Prezentare — Shift+F6"
+              aria-keyshortcuts="Shift+F6"
+              className="btn secondary btn-compact"
+              href={withReturn(`/songs/${song.id}/present`)}
+            >
               Prezentare
+            </Link>
+            <Link
+              className="btn secondary btn-compact"
+              href={withReturn(`/songs/${song.id}/present?lines=2`)}
+              title="Prezentare 2x2 — Shift+F5"
+              aria-keyshortcuts="Shift+F5"
+            >
+              Prezentare 2x2
             </Link>
             <a className="btn secondary btn-compact" href={`/api/songs/${song.id}/freeshow`} download>
               FreeShow .show ↓
@@ -249,7 +262,11 @@ export default async function SongDetailPage({ params, searchParams }: PageProps
                     sections={exportSections}
                   />
                 )}
-                <Link className="btn secondary btn-compact" href={withReturn(`/songs/${song.id}/present`)}>
+                <Link
+                  title="Prezentare — Shift+F6"
+                  className="btn secondary btn-compact"
+                  href={withReturn(`/songs/${song.id}/present`)}
+                >
                   Deschide prezentarea
                 </Link>
               </div>

@@ -37,12 +37,14 @@ export function LibraryToolbar({
   keys,
   initialFilters,
   defaultCollection,
+  basePath = "/songs",
 }: {
   collections: Option[];
   categories: Option[];
   keys: string[];
   initialFilters: Values;
   defaultCollection: string;
+  basePath?: string;
 }) {
   const params = useSearchParams(),
     router = useRouter();
@@ -91,9 +93,9 @@ export function LibraryToolbar({
       submittedQuery.current = next.q;
       persist(next);
       const search = libraryFilterSearchParams(next);
-      start(() => router.replace(`/songs?${search}`, { scroll: false }));
+      start(() => router.replace(`${basePath}?${search}`, { scroll: false }));
     },
-    [persist, router],
+    [persist, router, basePath],
   );
   useEffect(() => {
     if (first.current) {

@@ -29,7 +29,13 @@ export function ProgramReturnButton() {
     setHref(fromQuery || validProgramPath(window.sessionStorage.getItem(STORAGE_KEY)));
   }, [pathname]);
 
-  if (!href || !pathname.startsWith("/songs/")) return null;
+  if (
+    !href ||
+    !pathname.startsWith("/songs/") ||
+    pathname.endsWith("/present") ||
+    pathname.endsWith("/lyrics")
+  )
+    return null;
   return (
     <Link className="program-return-button print-hide" href={href}>
       ← Înapoi la program

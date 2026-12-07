@@ -113,7 +113,7 @@ export function PublicProgramLive({ slug, version }: { slug: string; version: st
       try {
         const response = await fetch(`/api/public-program/${encodeURIComponent(slug)}`, {
           cache: "no-store",
-          signal: controller.signal,
+          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(6000)]),
         });
         if (stopped) return;
         if (response.status === 404) {

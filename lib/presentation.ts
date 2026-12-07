@@ -15,6 +15,27 @@ export type PresentationSlide = {
   verseCount?: number | null;
   structure?: string | null;
 };
+/** Split within each section; an odd final line joins the preceding pair. */
+export function pairPresentationSlides(slides: PresentationSlide[]): PresentationSlide[] {
+  return slides.flatMap((slide) => {
+    if (slide.lyricsOnly === false) return [slide];
+    const lines = slide.content
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean);
+    const parts: PresentationSlide[] = [];
+    for (let start = 0; start < lines.length;) {
+      const size = lines.length - start === 3 ? 3 : 2;
+      parts.push({
+        ...slide,
+        id: `${slide.id}:pair-${start}`,
+        content: lines.slice(start, start + size).join("\n"),
+      });
+      start += size;
+    }
+    return parts;
+  });
+}
 type Section = {
   id: string;
   position: number;

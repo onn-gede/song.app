@@ -2,12 +2,20 @@ import { PresentationPdfViewer } from "@/components/PresentationPdfViewer";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireProfile } from "@/lib/auth";
+import { safeSongReturnPath } from "@/lib/return-path";
 export default async function PresentationFilePage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string; fileId: string }>;
+  searchParams: Promise<{ projection?: string; channel?: string; returnTo?: string }>;
 }) {
   const { id, fileId } = await params;
+  const query = await searchParams;
+  const channel = /^[a-z0-9-]{1,100}$/i.test(query.channel || "") ? query.channel : undefined;
+  const projectionMode = query.projection === "1" && !!channel;
+  const returnTo = safeSongReturnPath(query.returnTo);
+  const frameHref = `/songs/${id}/files/${fileId}${returnTo ? `?returnTo=${encodeURIComponent(returnTo)}` : ""}`;
   const { supabase } = await requireProfile();
   const { data: file } = await supabase
     .from("song_files")
@@ -27,32 +35,45 @@ export default async function PresentationFilePage({
   }
   return (
     <section className="presentation-file-page">
-      <header>
-        <div>
-          <h1>{title}</h1>
-          <small>{file.file_name}</small>
-        </div>
-        <div className="inline-form">
-          <Link className="btn secondary" href={`/songs/${id}`}>
-            Înapoi la cântare
-          </Link>
-          {file.upload_complete_v58 ? (
-            <a className="btn" href={`/api/song-files/${fileId}/download`}>
-              Descarcă {file.file_type.toUpperCase()}
+      {!projectionMode ? (
+        <header>
+          <div>
+            <h1>{title}</h1>
+            <small>{file.file_name}</small>
+          </div>
+          <div className="inline-form">
+            <Link className="btn secondary" href={`/songs/${id}`}>
+              Înapoi la cântare
+            </Link>
+            {returnTo ? (
+              <Link className="btn secondary" href={returnTo}>
+                ← Înapoi la program/listă
+              </Link>
+            ) : null}
+            {file.upload_complete_v58 ? (
+              <a className="btn" href={`/api/song-files/${fileId}/download`}>
+                Descarcă {file.file_type.toUpperCase()}
+              </a>
+            ) : null}
+            <a className="btn secondary" href={`/songs/${id}/files/${fileId}`}>
+              Reîncarcă
             </a>
-          ) : null}
-          <a className="btn secondary" href={`/songs/${id}/files/${fileId}`}>
-            Reîncarcă
-          </a>
-        </div>
-      </header>
+          </div>
+        </header>
+      ) : null}
       {error ? (
         <p className="error" role="alert">
           {error}
         </p>
       ) : null}
       {url ? (
-        <PresentationPdfViewer url={url} title={title} />
+        <PresentationPdfViewer
+          url={url}
+          title={title}
+          projectionMode={projectionMode}
+          controlChannel={channel}
+          frameHref={frameHref}
+        />
       ) : (
         <p className="muted">
           {file.upload_complete_v58

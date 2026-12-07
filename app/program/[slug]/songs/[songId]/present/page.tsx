@@ -12,7 +12,7 @@ export default async function PublicSongPresentationPage({ params, searchParams 
   const { slug, songId } = await params;
   const { projection, channel: rawChannel } = await searchParams;
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("get_shared_meeting_v79", { p_public_slug: slug });
+  const { data, error } = await supabase.rpc("get_shared_program_v114", { p_slug: slug });
   if (error || !data) notFound();
 
   const item = ((data as any).items || []).find((entry: any) => entry.song?.id === songId);
@@ -39,6 +39,8 @@ export default async function PublicSongPresentationPage({ params, searchParams 
       defaultKey={item.selected_key || item.song.default_key}
       lyricsOnly
       live
+      initialVersion={data.version_v114}
+      versionUrl={`/api/public-program/${encodeURIComponent(slug)}`}
       returnHref={`/program/${slug}`}
       projectionMode={projection === "1" && !!channel}
       controlChannel={channel}

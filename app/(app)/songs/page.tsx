@@ -19,7 +19,6 @@ import {
   type LibraryFilters,
 } from "@/lib/library";
 import { cookies } from "next/headers";
-import { currentTimeMs } from "@/lib/clock";
 export default async function SongsPage({ searchParams }: { searchParams?: Promise<LibraryFilters> }) {
   const requestedParams = (await searchParams) || {};
   const { supabase, profile } = await requireProfile();
@@ -65,21 +64,14 @@ export default async function SongsPage({ searchParams }: { searchParams?: Promi
   });
   const rawSongs = result?.songs || [];
   const visibleSongIds = new Set<string>(rawSongs.map((song: any) => song.id));
-  const { data: scheduledItems } = visibleSongIds.size
-    ? await supabase
-        .from("meeting_items")
-        .select("song_id,is_backup,meetings!inner(id,title,meeting_date,program_kind,status,is_template)")
-        .not("song_id", "is", null)
-        .eq("meetings.is_template", false)
-        .neq("meetings.status", "archived")
-        .gte("meetings.meeting_date", new Date(currentTimeMs() - 2 * 60 * 60 * 1000).toISOString())
-        .order("meeting_date", { referencedTable: "meetings", ascending: true })
-        .limit(5000)
+  const { data: scheduledItems, error: scheduleError } = visibleSongIds.size
+    ? await supabase.rpc("song_schedules_v114", { p_songs: [...visibleSongIds] })
     : { data: [] };
+  if (scheduleError) throw new Error("Programările nu pot fi încărcate. Verifică UPDATE-V114.sql.");
   const scheduledBySong = new Map<string, any[]>();
   for (const item of (scheduledItems || []) as any[]) {
     if (!item.song_id || !visibleSongIds.has(item.song_id)) continue;
-    const meeting = Array.isArray(item.meetings) ? item.meetings[0] : item.meetings;
+    const meeting = item;
     if (!meeting) continue;
     const rows = scheduledBySong.get(item.song_id) || [];
     if (!rows.some((row) => row.id === meeting.id)) {
@@ -189,6 +181,7 @@ export default async function SongsPage({ searchParams }: { searchParams?: Promi
             <LibraryPagination position="top" filters={filters} page={page} pages={pageCount} />
           ) : null}
           <SongsBulkList
+            unpaginated={unpaginated}
             key={`${page}:${JSON.stringify(filters)}`}
             songs={songs}
             categories={categories || []}

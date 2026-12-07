@@ -26,18 +26,14 @@ export default async function SongPresentationPage({ params, searchParams }: Pag
   const { returnTo, projection, channel: rawChannel } = await searchParams;
   const supabase = await createClient();
 
-  const [{ data: song }, { data: sections }] = await Promise.all([
-    supabase.from("songs").select("id,title,default_key,lyrics_text").eq("id", id).single(),
-    supabase
-      .from("song_sections")
-      .select("id,section_type,section_label,position,content")
-      .eq("song_id", id)
-      .order("position"),
-  ]);
+  const { data: edit, error } = await supabase.rpc("get_song_edit_v114", { p_song: id });
+  if (error) throw new Error("Proiecția nu poate fi încărcată. Verifică UPDATE-V114.sql.");
+  const song = edit?.song,
+    sections = edit?.sections;
 
   if (!song) notFound();
 
-  if (!(sections || []).some((s) => s.content?.trim()) && !song.lyrics_text?.trim()) {
+  if (!(sections || []).some((s: { content?: string }) => s.content?.trim()) && !song.lyrics_text?.trim()) {
     const { data: file } = await supabase
       .from("song_files")
       .select("id")
@@ -48,8 +44,15 @@ export default async function SongPresentationPage({ params, searchParams }: Pag
       .order("created_at", { ascending: false })
       .limit(1)
       .maybeSingle();
-    if (file)
-      redirect(`/songs/${id}/files/${file.id}${returnTo ? `?returnTo=${encodeURIComponent(returnTo)}` : ""}`);
+    if (file) {
+      const query = new URLSearchParams();
+      if (returnTo) query.set("returnTo", returnTo);
+      if (projection === "1" && rawChannel) {
+        query.set("projection", "1");
+        query.set("channel", rawChannel);
+      }
+      redirect(`/songs/${id}/files/${file.id}${query.size ? `?${query}` : ""}`);
+    }
   }
   const slides = (sections || []).map((section: any, index: number) => ({
     id: section.id || `section-${index}`,
@@ -69,6 +72,8 @@ export default async function SongPresentationPage({ params, searchParams }: Pag
       defaultKey={song.default_key}
       lyricsOnly
       live
+      initialVersion={String(song.content_revision_v114)}
+      versionUrl={`/api/presentation-version?kind=song&id=${id}`}
       returnHref={safeReturn}
       projectionMode={projection === "1" && !!channel}
       controlChannel={channel}

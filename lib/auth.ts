@@ -4,14 +4,20 @@ import { createClient } from "@/lib/supabase/server";
 import { canEdit } from "./permissions";
 export { canEdit } from "./permissions";
 
+export const getRequestUser = cache(async () => {
+  const supabase = await createClient();
+  const { data, error } = await supabase.auth.getClaims();
+  const claims = data?.claims;
+  if (error || !claims?.sub) return null;
+  return { id: claims.sub, email: typeof claims.email === "string" ? claims.email : undefined };
+});
+
 const getActiveContext = cache(async () => {
   const supabase = await createClient();
   let user: any = null;
   let authError: unknown = null;
   try {
-    const result = await supabase.auth.getUser();
-    user = result.data.user;
-    authError = result.error;
+    user = await getRequestUser();
   } catch (error) {
     authError = error;
   }

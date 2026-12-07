@@ -1,5 +1,8 @@
 import { redirect } from "next/navigation";
+import { GuestLibraryEntry } from "./GuestLibraryEntry";
+import "@/app/styles/welcome.css";
 import { createClient } from "@/lib/supabase/server";
+import { getRequestUser } from "@/lib/auth";
 import { createPublicClient } from "@/lib/supabase/public";
 import { LoginForm } from "@/app/login/LoginForm";
 import { signOutAction } from "@/app/login/actions";
@@ -10,8 +13,7 @@ export async function WelcomePage({ sessionExpired = false }: { sessionExpired?:
   const db = await createClient();
   let user = null;
   try {
-    const result = await db.auth.getUser();
-    user = result.data.user;
+    user = await getRequestUser();
   } catch {}
   let inactive = false;
   if (user) {
@@ -73,6 +75,7 @@ export async function WelcomePage({ sessionExpired = false }: { sessionExpired?:
                 <Icon name="users" size={17} />
                 <span>Conturile echipei sunt aprobate de un administrator.</span>
               </div>
+              <GuestLibraryEntry />
             </section>
             <PublicPrograms
               initial={data || { total: 0, page: 1, pageSize: 4, programs: [] }}

@@ -1,4 +1,3 @@
-import JSZip from "jszip";
 export type Row = Record<string, any>;
 export type PackageData = {
   format: string;
@@ -77,6 +76,7 @@ export function programDocument(data: PackageData, files: Attachment[]) {
 }
 export async function readPackage(file: File) {
   if (file.size > MAX_ARCHIVE) throw Error("Arhiva depășește limita de 500 MB.");
+  const { default: JSZip } = await import("jszip");
   const zip = await JSZip.loadAsync(await file.arrayBuffer(), { checkCRC32: false });
   const entries = Object.values(zip.files).filter((f) => !f.dir);
   let total = 0;

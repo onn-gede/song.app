@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireProfile } from "@/lib/auth";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { cachedYouTubeSearch } from "@/lib/youtube-search-cache";
 import { isYouthCollection, parseYouTubeSearchItems, youtubeSearchUrl } from "@/lib/youtube-suggestions";
 
 export const dynamic = "force-dynamic";
@@ -42,6 +44,24 @@ export async function GET(request: NextRequest) {
     const searchUrl = youtubeSearchUrl(q),
       key = String(process.env.YOUTUBE_DATA_API_KEY || process.env.YOUTUBE_API_KEY || "").trim();
     if (!key) return NextResponse.json({ configured: false, searchUrl, results: [] });
+    const queryKey = q.normalize("NFC").toLocaleLowerCase("ro").replace(/\s+/g, " ");
+    const { data: cached, error: budgetError } = await supabase.rpc("get_youtube_cache_v114", {
+      p_query: queryKey,
+    });
+    if (budgetError)
+      return NextResponse.json(
+        {
+          error:
+            budgetError.code === "P0429"
+              ? "Prea multe căutări YouTube. Reîncearcă peste un minut."
+              : "Verifică UPDATE-V114.sql pentru sugestii.",
+        },
+        {
+          status: budgetError.code === "P0429" ? 429 : 503,
+          headers: { "Cache-Control": "private, no-store", "Retry-After": "60" },
+        },
+      );
+    if (cached) return NextResponse.json(cached, { headers: { "Cache-Control": "private, no-store" } });
     const params = new URLSearchParams({
       part: "snippet",
       type: "video",
@@ -53,22 +73,31 @@ export async function GET(request: NextRequest) {
       regionCode: "RO",
       key,
     });
-    const response = await fetch(`https://www.googleapis.com/youtube/v3/search?${params}`, {
-      cache: "no-store",
-      signal: AbortSignal.timeout(8000),
-    });
-    if (!response.ok)
-      return NextResponse.json({
+    const payload = await cachedYouTubeSearch(queryKey, async () => {
+      const response = await fetch(`https://www.googleapis.com/youtube/v3/search?${params}`, {
+        cache: "no-store",
+        signal: AbortSignal.timeout(8000),
+      });
+      if (!response.ok)
+        return {
+          configured: true,
+          searchUrl,
+          results: [],
+          warning: "YouTube nu a returnat sugestii momentan. Poți deschide căutarea manuală.",
+        };
+      const result = {
         configured: true,
         searchUrl,
-        results: [],
-        warning: "YouTube nu a returnat sugestii momentan. Poți deschide căutarea manuală.",
-      });
-    return NextResponse.json({
-      configured: true,
-      searchUrl,
-      results: parseYouTubeSearchItems(await response.json()),
+        results: parseYouTubeSearchItems(await response.json()),
+      };
+      try {
+        await createAdminClient().rpc("put_youtube_cache_v114", { p_query: queryKey, p_payload: result });
+      } catch {
+        console.warn("YouTube cache unavailable");
+      }
+      return result;
     });
+    return NextResponse.json(payload, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     return NextResponse.json(
       { error: error instanceof Error ? error.message : "Sugestiile YouTube nu sunt disponibile." },

@@ -3,7 +3,7 @@ import { SongLyricsTooltip } from "./SongLyricsTooltip";
 import { AssignSongCategory } from "./AssignSongCategory";
 import Link from "next/link";
 import { collectionStyle } from "@/lib/collection-colors";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { bulkDeleteSongsAction } from "@/features/songs/server/actions";
 import { AddSongToMeeting } from "./AddSongToMeeting";
@@ -37,11 +37,13 @@ export function SongsBulkList({
   canManage = false,
   collections = [],
   categories = [],
+  unpaginated = false,
 }: {
   categories?: Array<{ id: string; name: string }>;
   songs: SongRow[];
   canManage?: boolean;
   collections?: Array<{ id: string; color?: string | null; is_active?: boolean }>;
+  unpaginated?: boolean;
 }) {
   const params = useSearchParams();
   const pathname = usePathname();
@@ -51,19 +53,43 @@ export function SongsBulkList({
   const selected = useMemo(() => new Set(ids), [ids]);
   const all = songs.length > 0 && ids.length === songs.length;
   const listReturn = `${pathname}${params.toString() ? `?${params}` : ""}`;
+  const [visibleCount, setVisibleCount] = useState(60);
+  useEffect(() => {
+    const target = window.location.hash.match(/^#song-(.+)$/)?.[1];
+    const position = target ? songs.findIndex((song) => song.id === target) : -1;
+    setVisibleCount(Math.max(60, position + 20));
+  }, [songs]);
+  const visibleSongs = unpaginated ? songs.slice(0, visibleCount) : songs;
+  useEffect(() => {
+    const sentinel = document.getElementById("library-more-sentinel");
+    if (!sentinel || visibleSongs.length >= songs.length || !unpaginated) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) setVisibleCount((value) => value + 60);
+      },
+      { rootMargin: "800px" },
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [visibleSongs.length, songs.length, unpaginated]);
   const rememberPosition = (songId: string) => {
     const url = new URL(window.location.href);
     url.hash = `song-${songId}`;
     window.history.replaceState(window.history.state, "", url);
   };
+  const restoredPosition = useRef("");
   useEffect(() => {
     if (!window.location.hash.startsWith("#song-")) return;
     const id = window.location.hash.slice(1);
-    const timer = window.setTimeout(() => {
-      document.getElementById(id)?.scrollIntoView({ block: "center" });
-    }, 0);
-    return () => window.clearTimeout(timer);
-  }, []);
+    const key = `${listReturn}#${id}`;
+    const target = document.getElementById(id);
+    if (!target || restoredPosition.current === key) return;
+    const frame = window.requestAnimationFrame(() => {
+      target.scrollIntoView({ block: "center" });
+      restoredPosition.current = key;
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [visibleSongs.length, listReturn]);
   return (
     <div className="song-list-v44">
       <div className="song-list-controls">
@@ -124,7 +150,7 @@ export function SongsBulkList({
         <span />
       </div>
       <div className="song-rows-v44">
-        {songs.map((song) => {
+        {visibleSongs.map((song) => {
           const returnTo = `${listReturn}#song-${song.id}`;
           const detailHref = `/songs/${song.id}?returnTo=${encodeURIComponent(returnTo)}`;
           const primary =
@@ -254,11 +280,21 @@ export function SongsBulkList({
                   prefetch={false}
                   href={`/songs/${song.id}/present?returnTo=${encodeURIComponent(returnTo)}`}
                   className="song-present-button"
-                  title="Prezintă cântarea"
+                  title="Prezintă cântarea — Shift+F6"
                   aria-label={`Prezintă ${song.title}`}
                   onClick={() => rememberPosition(song.id)}
                 >
                   <Icon name="play" size={16} />
+                </Link>
+                <Link
+                  prefetch={false}
+                  href={`/songs/${song.id}/present?lines=2&returnTo=${encodeURIComponent(returnTo)}`}
+                  className="song-present-button"
+                  title="Prezentare 2x2 — Shift+F5"
+                  aria-label={`Prezentare 2x2: ${song.title}`}
+                  onClick={() => rememberPosition(song.id)}
+                >
+                  2×2
                 </Link>
                 {canManage ? (
                   <AddSongToMeeting
@@ -296,6 +332,17 @@ export function SongsBulkList({
           <Link prefetch={false} className="btn secondary" href="/songs?page=1">
             Vezi toate cântările
           </Link>
+        </div>
+      ) : null}
+      {visibleSongs.length < songs.length ? (
+        <div id="library-more-sentinel">
+          <button
+            type="button"
+            className="btn secondary"
+            onClick={() => setVisibleCount((value) => value + 60)}
+          >
+            Încarcă următoarele cântări
+          </button>
         </div>
       ) : null}
     </div>

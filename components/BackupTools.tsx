@@ -1,6 +1,5 @@
 "use client";
 import { useState } from "react";
-import JSZip from "jszip";
 import { createClient } from "@/lib/supabase/browser";
 import {
   attachmentPaths,
@@ -29,6 +28,7 @@ export function ExportPackageButton({ meetingId }: { meetingId?: string }) {
     setBusy(true);
     setStatus("Pregătesc datele…");
     try {
+      const { default: JSZip } = await import("jszip");
       const db = createClient();
       const { data, error } = await db.rpc("export_package_v64", { p_meeting: meetingId || null });
       if (error) throw error;

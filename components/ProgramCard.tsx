@@ -213,12 +213,22 @@ export function ProgramCard({
                 <Link
                   className="btn secondary btn-compact program-song-present"
                   href={presentationHref}
-                  title={`Prezintă ${song.title}`}
+                  title={`Prezintă ${song.title} — Shift+F6`}
                 >
                   Prezintă
                 </Link>
               ) : null}
               {recentLabel ? <RecentUsageIcon usage={recentUsage} /> : null}
+              {song && (canManage || publicSlug) ? (
+                <Link
+                  className="btn secondary btn-compact program-song-present"
+                  href={`${presentationHref}${presentationHref?.includes("?") ? "&" : "?"}lines=2`}
+                  title="Prezentare 2x2 — Shift+F5"
+                  aria-keyshortcuts="Shift+F5"
+                >
+                  Prezentare 2x2
+                </Link>
+              ) : null}
             </div>
           </div>
         </div>

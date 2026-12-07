@@ -10,6 +10,10 @@ export default async function ProgramPresentation({
   searchParams: Promise<{ backup?: string; projection?: string; channel?: string }>;
 }) {
   const [{ id }, query, { supabase }] = await Promise.all([params, searchParams, requireProfile()]);
+  const { data: contentVersion, error: versionError } = await supabase.rpc("meeting_content_version_v114", {
+    p_meeting: id,
+  });
+  if (versionError) throw new Error("Verifică UPDATE-V114.sql pentru proiecție.");
   const [
     { data: meeting, error: meetingError },
     { data: items, error },
@@ -51,6 +55,8 @@ export default async function ProgramPresentation({
         query.backup === "1",
       )}
       live
+      initialVersion={contentVersion || ""}
+      versionUrl={`/api/presentation-version?kind=meeting&id=${id}`}
       returnHref={`/meetings/${id}`}
       projectionMode={query.projection === "1" && !!channel}
       controlChannel={channel}

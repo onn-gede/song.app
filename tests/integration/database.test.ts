@@ -58,6 +58,243 @@ test("migrations, RLS, library pagination, duplicate and durable queue", async (
       insert into public.songs(title,lyrics_text) select 'Song '||lpad(i::text,5,'0'),'Prima linie de versuri' from generate_series(1,5205) i;
     `);
     await t.test(
+      "v115 guest library is read-only, scoped to active collections, searchable and contains no internal metadata",
+      async () => {
+        await db.exec("begin");
+        try {
+          await asUser(ADMIN);
+          const collection = await scalar(
+            "insert into song_collections(name,short_code,source_type) values('Tineri v115','V115','manual') returning id",
+          );
+          const hidden = await scalar(
+            "insert into song_collections(name,short_code,source_type,is_active) values('SECRET Collection','V115H','manual',false) returning id",
+          );
+          const song = await scalar(
+            "insert into songs(title,lyrics_text,structure) values('V115 Închinare','Har și pace','SECRET structure') returning id",
+          );
+          const hiddenSong = await scalar(
+            "insert into songs(title,lyrics_text) values('SECRET song','SECRET lyrics') returning id",
+          );
+          const inactiveSong = await scalar(
+            "insert into songs(title,lyrics_text,is_active) values('Inactive song','PRIVATE lyrics',false) returning id",
+          );
+          await db.query(
+            "insert into song_sources(song_id,collection_id,song_number,source_title) values($1,$2,'00510','V115 Închinare'),($1,$3,'SECRET','SECRET source'),($4,$3,'511','SECRET song'),($5,$2,'512','Inactive song')",
+            [song, collection, hidden, hiddenSong, inactiveSong],
+          );
+          await asUser("", "anon");
+          const listed = await scalar("select guest_library_v115(null,null,1)");
+          assert.equal(Number(listed.total), 1);
+          assert.equal(listed.songs[0].id, song);
+          assert.equal(listed.songs[0].sources.length, 1);
+          assert.ok(!JSON.stringify(listed).includes("SECRET"));
+          for (const q of ["inchinare", "pace", "510"]) {
+            const result = await scalar("select guest_library_v115($1,null,1)", [q]);
+            assert.equal(Number(result.total), 1);
+            assert.equal(result.songs[0].id, song);
+          }
+          assert.equal(Number((await scalar("select guest_library_v115('SECRET',null,1)")).total), 0);
+          assert.equal(Number((await scalar("select guest_library_v115(null,$1,1)", [hidden])).total), 0);
+          const detail = await scalar("select guest_song_v115($1)", [song]);
+          assert.deepEqual(
+            Object.keys(detail).sort(),
+            ["id", "title", "lyrics", "sections", "sources"].sort(),
+          );
+          assert.equal(detail.lyrics, "Har și pace");
+          assert.ok(!JSON.stringify(detail).includes("SECRET"));
+          assert.equal(await scalar("select guest_song_v115($1)", [hiddenSong]), null);
+          assert.equal(await scalar("select guest_song_v115($1)", [inactiveSong]), null);
+          assert.equal(Number(await scalar("select count(*) from songs")), 0);
+          assert.equal(
+            (await db.query("update songs set title='Hacked' where id=$1 returning id", [song])).rows.length,
+            0,
+          );
+          await db.exec("savepoint expected_error");
+          await assert.rejects(() => db.exec("insert into songs(title) values('Hacked')"));
+          await db.exec("rollback to expected_error");
+          await asUser(ADMIN);
+          assert.equal(await scalar("select title from songs where id=$1", [song]), "V115 Închinare");
+        } finally {
+          await db.exec("rollback");
+          await asUser(ADMIN);
+        }
+      },
+    );
+    await t.test(
+      "v114.1 navigation audit logs active users, deduplicates and uses the real timestamp column",
+      async () => {
+        await db.exec("begin");
+        try {
+          await asUser(EDITOR);
+          assert.equal(
+            await scalar("select record_navigation_v114('/v114-nav-test?token=SECRET','test query')"),
+            true,
+          );
+          assert.equal(await scalar("select record_navigation_v114('/v114-nav-test','test query')"), true);
+          await asUser(ADMIN);
+          assert.equal(
+            Number(
+              await scalar(
+                "select count(*) from activity_log_v48 where path='/v114-nav-test' and actor_id=$1",
+                [EDITOR],
+              ),
+            ),
+            1,
+          );
+          await asUser(VIEWER);
+          assert.equal(await scalar("select record_navigation_v114('/v114-nav-test','test query')"), true);
+          await asUser(INACTIVE);
+          assert.equal(await scalar("select record_navigation_v114('/v114-nav-test','test query')"), false);
+          await db.exec("reset role");
+          await db.exec(
+            "update activity_log_v48 set occurred_at=now()-interval '2 minutes' where path='/v114-nav-test'",
+          );
+          await asUser(EDITOR);
+          assert.equal(await scalar("select record_navigation_v114('/v114-nav-test','test query')"), true);
+          await asUser(ADMIN);
+          assert.equal(
+            Number(
+              await scalar(
+                "select count(*) from activity_log_v48 where path='/v114-nav-test' and actor_id=$1",
+                [EDITOR],
+              ),
+            ),
+            2,
+          );
+          assert.equal(
+            await scalar(
+              "select has_function_privilege('anon','public.record_navigation_v114(text,text)','execute')",
+            ),
+            false,
+          );
+          assert.equal(
+            Number(await scalar("select count(*) from activity_log_v48 where path like '%SECRET%'")),
+            0,
+          );
+        } finally {
+          await db.exec("rollback");
+          await asUser(ADMIN);
+        }
+      },
+    );
+    await t.test(
+      "v114 enforces ownership, atomic lyrics, optimistic edits and small public versions",
+      async () => {
+        await db.exec("begin");
+        try {
+          await asUser(ADMIN);
+          const song = await scalar(
+            "insert into songs(title,lyrics_text) values('v114','Original') returning id",
+          );
+          const meeting = await scalar(
+            "insert into meetings(title,meeting_date) values('v114',now()+interval '1 day') returning id",
+          );
+          await scalar("select add_song_to_meeting($1,$2,false)", [meeting, song]);
+          const slug = await scalar(
+            "select public_slug from meeting_share_links where meeting_id=$1 and is_active",
+            [meeting],
+          );
+          const version = await scalar("select public_program_version_v114($1)", [slug]);
+          const before = await scalar("select get_song_edit_v114($1)", [song]);
+          const sections = [{ section_type: "verse", section_label: "Strofa 1", content: "Schimbat" }];
+          await scalar("select save_song_lyrics_v114($1,$2,'v114',null,$3,'approved')", [
+            song,
+            before.song.content_revision_v114,
+            sections,
+          ]);
+          assert.equal(await scalar("select lyrics_text from songs where id=$1", [song]), "Schimbat");
+          assert.notEqual(await scalar("select public_program_version_v114($1)", [slug]), version);
+          const after = await scalar("select get_song_edit_v114($1)", [song]);
+          assert.equal((await scalar("select song_schedules_v114($1)", [[song]])).length, 1);
+          await db.exec("reset role");
+          await db.exec(
+            "alter table public.song_sections add constraint v114_test_failure check(content<>'FAIL_AFTER_DELETE')",
+          );
+          await asUser(ADMIN);
+          await db.exec("savepoint expected_error");
+          await assert.rejects(() =>
+            scalar("select save_song_lyrics_v114($1,$2,'Should rollback',null,$3,null)", [
+              song,
+              after.song.content_revision_v114,
+              [{ section_type: "verse", content: "FAIL_AFTER_DELETE" }],
+            ]),
+          );
+          await db.exec("rollback to expected_error");
+          assert.deepEqual(await scalar("select get_song_edit_v114($1)", [song]), after);
+          // Expected conflict errors are caught inside a savepoint, preserving this test transaction.
+          await db.exec("savepoint expected_error");
+          await assert.rejects(
+            () =>
+              scalar("select save_song_lyrics_v114($1,$2,'Stale',null,$3,null)", [
+                song,
+                before.song.content_revision_v114,
+                sections,
+              ]),
+            /între timp/,
+          );
+          await db.exec("rollback to expected_error");
+          assert.equal(await scalar("select lyrics_text from songs where id=$1", [song]), "Schimbat");
+          await asUser(EDITOR);
+          for (let i = 0; i < 12; i++)
+            assert.equal(await scalar("select get_youtube_cache_v114('v114 quota')"), null);
+          await db.exec("savepoint expected_error");
+          await assert.rejects(() => scalar("select get_youtube_cache_v114('v114 quota')"), /Prea multe/);
+          await db.exec("rollback to expected_error");
+          await db.exec("savepoint expected_error");
+          await assert.rejects(
+            () =>
+              scalar(
+                "select update_future_meeting_v84($1,'Nepermis',null,now()+interval '1 day',null,'official')",
+                [meeting],
+              ),
+            /creatorul|administratorul/,
+          );
+          await db.exec("rollback to expected_error");
+          await db.exec("savepoint expected_error");
+          await assert.rejects(
+            () => db.query("update meetings set title='Nepermis' where id=$1", [meeting]),
+            /creatorul|administratorul/,
+          );
+          await db.exec("rollback to expected_error");
+          await asUser(VIEWER);
+          await db.exec("savepoint expected_error");
+          await assert.rejects(() =>
+            scalar("select save_song_lyrics_v114($1,$2,'v114',null,$3,null)", [
+              song,
+              after.song.content_revision_v114,
+              sections,
+            ]),
+          );
+          await db.exec("rollback to expected_error");
+          await asUser(ADMIN);
+          await scalar("select set_meeting_public_v106($1,false)", [meeting]);
+          await asUser("", "anon");
+          assert.equal(await scalar("select public_program_version_v114($1)", [slug]), null);
+          assert.equal(await scalar("select get_shared_program_v114($1)", [slug]), null);
+          await db.exec("savepoint expected_error");
+          await assert.rejects(() => scalar("select get_youtube_cache_v114('v114 quota')"));
+          await db.exec("rollback to expected_error");
+          await asUser("", "service_role");
+          assert.equal(
+            await scalar("select record_auth_failure_v48('admin.password_reset_failure','test@example.org')"),
+            true,
+          );
+          await asUser(ADMIN);
+          assert.equal(
+            Number(
+              await scalar(
+                "select count(*) from activity_log_v48 where event_type='admin.password_reset_failure'",
+              ),
+            ),
+            1,
+          );
+        } finally {
+          await db.exec("rollback");
+          await asUser(ADMIN);
+        }
+      },
+    );
+    await t.test(
       "v79 title-only songs, official/rehearsal statistics, public metadata and authorship are enforced",
       async () => {
         await asUser(ADMIN);
@@ -103,10 +340,17 @@ test("migrations, RLS, library pagination, duplicate and durable queue", async (
         const shared = await scalar("select get_shared_meeting_v79($1)", [slug]);
         assert.equal(shared.meeting.program_kind, "rehearsal");
         await asUser(EDITOR);
+        await assert.rejects(
+          () => db.query("update meetings set title='Repetiție editată v79' where id=$1", [rehearsal]),
+          /creatorul|administratorul/,
+        );
+        await asUser(ADMIN);
         await db.query("update meetings set title='Repetiție editată v79' where id=$1", [rehearsal]);
-        assert.equal(await scalar("select last_modified_by from meetings where id=$1", [rehearsal]), EDITOR);
+        assert.equal(await scalar("select last_modified_by from meetings where id=$1", [rehearsal]), ADMIN);
+        await asUser(EDITOR);
         await scalar("select add_text_to_meeting($1,'other','Moment editor','Observații')", [rehearsal]);
         assert.equal(await scalar("select last_modified_by from meetings where id=$1", [rehearsal]), EDITOR);
+        await asUser(ADMIN);
         await scalar("select set_meeting_kind_v79($1,'rehearsal')", [official]);
         assert.equal(
           Number(
@@ -3353,6 +3597,10 @@ test("migrations, RLS, library pagination, duplicate and durable queue", async (
       await db.exec(fs.readFileSync("supabase/updates/UPDATE-V80.sql", "utf8"));
       await db.exec(fs.readFileSync("supabase/updates/UPDATE-V112.sql", "utf8"));
       await db.exec(fs.readFileSync("supabase/updates/UPDATE-V112.sql", "utf8"));
+      await db.exec(fs.readFileSync("supabase/updates/UPDATE-V114.sql", "utf8"));
+      await db.exec(fs.readFileSync("supabase/updates/UPDATE-V114.sql", "utf8"));
+      await db.exec(fs.readFileSync("supabase/updates/UPDATE-V115.sql", "utf8"));
+      await db.exec(fs.readFileSync("supabase/updates/UPDATE-V115.sql", "utf8"));
       const fresh = new PGlite({ extensions: { pg_trgm, unaccent, pgcrypto } });
       try {
         await fresh.exec(setup);

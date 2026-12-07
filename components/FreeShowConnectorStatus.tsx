@@ -1,71 +1,94 @@
 "use client";
-
 import { useEffect, useState } from "react";
 import { DEFAULT_FREESHOW_URL, freeShowConnectorHealthUrl } from "@/lib/freeshow-local";
-
-const STORAGE_URL = "songapp:freeshow-url";
-type ConnectorState = { online: boolean; message: string };
-
+type State = { kind: "idle" | "checking" | "online" | "offline"; message: string };
 export function FreeShowConnectorStatus() {
-  const [state, setState] = useState<ConnectorState>({
-    online: false,
-    message: "Se verifică starea conectorului…",
-  });
-
+  const [enabled, setEnabled] = useState(false),
+    [retry, setRetry] = useState(0),
+    [state, setState] = useState<State>({
+      kind: "idle",
+      message:
+        "Neverificat. Apasă doar pe PC-ul unde rulează conectorul FreeShow. Browserul poate cere acces la aplicațiile locale.",
+    });
   useEffect(() => {
-    let active = true;
+    if (!enabled) return;
+    let active = true,
+      busy = false;
     let controller: AbortController | null = null;
-
-    async function check() {
-      controller?.abort();
+    const check = async () => {
+      if (busy || document.hidden) return;
+      busy = true;
       controller = new AbortController();
-      const timeout = window.setTimeout(() => controller?.abort(), 2500);
+      const timeout = setTimeout(() => controller?.abort(), 2500);
       try {
-        const stored = window.localStorage.getItem(STORAGE_URL) || DEFAULT_FREESHOW_URL;
-        const response = await fetch(freeShowConnectorHealthUrl(stored), {
-          cache: "no-store",
-          credentials: "omit",
-          referrerPolicy: "no-referrer",
-          signal: controller.signal,
-        });
-        if (!response.ok) throw new Error("offline");
-        const result = (await response.json()) as { ok?: boolean; freeshowConnected?: boolean };
-        if (!active || !result.ok) throw new Error("offline");
-        const freeShowText =
-          result.freeshowConnected === false ? " FreeShow nu răspunde încă." : " FreeShow este disponibil.";
-        setState({ online: true, message: `Conector activ.${freeShowText}` });
-      } catch {
+        const response = await fetch(
+          freeShowConnectorHealthUrl(localStorage.getItem("songapp:freeshow-url") || DEFAULT_FREESHOW_URL),
+          {
+            cache: "no-store",
+            credentials: "omit",
+            referrerPolicy: "no-referrer",
+            signal: controller.signal,
+          },
+        );
+        if (!response.ok) throw Error();
+        const result = await response.json();
+        if (!result.ok) throw Error();
         if (active)
-          setState({ online: false, message: "Conector oprit sau indisponibil pe acest calculator." });
+          setState({
+            kind: "online",
+            message: `Conector activ. ${result.freeshowConnected === false ? "FreeShow nu răspunde încă." : "FreeShow este disponibil."}`,
+          });
+      } catch {
+        if (active) {
+          setEnabled(false);
+          setState({
+            kind: "offline",
+            message:
+              "Conector indisponibil pe acest dispozitiv sau acces local nepermis. Apasă pentru a verifica din nou.",
+          });
+        }
       } finally {
-        window.clearTimeout(timeout);
+        clearTimeout(timeout);
+        busy = false;
       }
-    }
-
+    };
     void check();
-    const interval = window.setInterval(() => void check(), 15000);
+    const timer = setInterval(() => void check(), 15000);
     const refresh = () => void check();
     window.addEventListener("focus", refresh);
     document.addEventListener("visibilitychange", refresh);
     return () => {
       active = false;
       controller?.abort();
-      window.clearInterval(interval);
+      clearInterval(timer);
       window.removeEventListener("focus", refresh);
       document.removeEventListener("visibilitychange", refresh);
     };
-  }, []);
-
+  }, [enabled, retry]);
   return (
-    <div
-      className={`workspace-connector-status ${state.online ? "online" : "offline"}`}
+    <button
+      type="button"
+      className={`workspace-connector-status ${state.kind}`}
       data-status={state.message}
       title={state.message}
       aria-label={`FreeShow Sync: ${state.message}`}
-      tabIndex={0}
+      onClick={() => {
+        setState({ kind: "checking", message: "Verific conectorul de pe acest dispozitiv…" });
+        setEnabled(true);
+        setRetry((value) => value + 1);
+      }}
     >
       <span className="workspace-connector-dot" aria-hidden="true" />
-      <span>FreeShow Sync</span>
-    </div>
+      <span>
+        FreeShow Sync ·{" "}
+        {state.kind === "idle"
+          ? "verifică"
+          : state.kind === "online"
+            ? "activ"
+            : state.kind === "offline"
+              ? "indisponibil"
+              : "verificare…"}
+      </span>
+    </button>
   );
 }

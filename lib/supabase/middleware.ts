@@ -1,12 +1,19 @@
 import { type CookieOptions, createServerClient } from "@supabase/ssr";
-import { NextResponse, type NextRequest } from "next/server";
+import { after, NextResponse, type NextRequest } from "next/server";
 import { invalidRefreshSession, sessionCookieNames } from "@/lib/auth-session";
 export async function updateSession(request: NextRequest) {
   const path = request.nextUrl.pathname;
+  // Isolated UI fixtures are never reachable in a production build.
+  if (path === "/test-fixtures" || path.startsWith("/test-fixtures/")) {
+    if (process.env.NODE_ENV === "development" && process.env.SONGAPP_E2E_FIXTURES === "1")
+      return NextResponse.next();
+    return new NextResponse(null, { status: 404 });
+  }
   // These handlers validate JWT/role themselves and can persist their own cookies.
   if (/^\/api\/meetings\/[0-9a-f-]{36}\/live$/i.test(path) && ["GET", "PATCH"].includes(request.method))
     return NextResponse.next();
   if (path === "/manifest.webmanifest") return NextResponse.next();
+  if (path === "/biblioteca" || path.startsWith("/biblioteca/")) return NextResponse.next();
   if (path === "/pdf.worker-5.4.296.min.mjs" || path === "/notifications-sw.js") return NextResponse.next();
   if (
     (path === "/api/songs/search" || /^\/api\/songs\/[0-9a-f-]{36}\/schedule$/i.test(path)) &&
@@ -61,11 +68,17 @@ export async function updateSession(request: NextRequest) {
         slug = decodeURIComponent(path.split("/")[2] || "");
       } catch {}
       if (slug && slug.length < 201) {
-        const { error } = await supabase.rpc("record_public_view_v48", {
-          p_slug: slug,
-          p_event: "public.view",
+        after(async () => {
+          try {
+            const { error } = await supabase.rpc("record_public_view_v48", {
+              p_slug: slug,
+              p_event: "public.view",
+            });
+            if (error) console.warn("Public access audit unavailable");
+          } catch {
+            console.warn("Public access audit unavailable");
+          }
         });
-        if (error) console.warn("Public access audit unavailable");
       }
     }
     return finish();
@@ -75,8 +88,8 @@ export async function updateSession(request: NextRequest) {
   let user;
   let authError: unknown;
   try {
-    const result = await supabase.auth.getUser();
-    user = result.data.user;
+    const result = await supabase.auth.getClaims();
+    user = result.data?.claims;
     authError = result.error;
   } catch (error) {
     authError = error;
@@ -105,24 +118,19 @@ export async function updateSession(request: NextRequest) {
           ),
     );
   if (prefetch) return finish();
-  const { error } = await supabase.rpc("record_activity_v48", {
-    p_event: request.method === "GET" ? "request.view" : "request.action",
-    p_path: path,
-    p_details: { query: path === "/songs" ? request.nextUrl.searchParams.get("q") : null },
-  });
-  if (error) {
-    if (error.code === "42501")
-      return finish(
-        path.startsWith("/api/")
-          ? NextResponse.json({ error: "Acces inactiv." }, { status: 403 })
-          : NextResponse.redirect(new URL("/login?inactive=1", request.url)),
-      );
-    return finish(
-      new NextResponse(
-        "Acces temporar indisponibil. Administrator: verifică jurnalul și aplicarea UPDATE-V48.sql.",
-        { status: 503 },
-      ),
-    );
-  }
+  // Page layouts and route handlers enforce active profiles. Navigation telemetry
+  // never substitutes for authorization and never blocks the response.
+  if (!path.startsWith("/api/"))
+    after(async () => {
+      try {
+        const { error } = await supabase.rpc("record_navigation_v114", {
+          p_path: path,
+          p_query: path === "/songs" ? request.nextUrl.searchParams.get("q") : null,
+        });
+        if (error) console.warn("Navigation audit unavailable");
+      } catch {
+        console.warn("Navigation audit unavailable");
+      }
+    });
   return finish();
 }

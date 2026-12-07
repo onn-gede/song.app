@@ -4,7 +4,31 @@ import assert from "node:assert/strict";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { assertSourceUrl, extractLinks, parseResurseSong } from "../legacy/external-sync/lib/parser";
 import { processNextSyncUnit } from "../legacy/external-sync/lib/worker";
-import { buildProgramSlides, type PresentationItem } from "../lib/presentation";
+import { buildProgramSlides, pairPresentationSlides, type PresentationItem } from "../lib/presentation";
+test("paired presentation preserves section boundaries, text and metadata without orphan endings", () => {
+  for (let count = 1; count <= 12; count++) {
+    const lines = Array.from({ length: count }, (_, i) => `Vers ${i + 1}`);
+    const result = pairPresentationSlides([
+      { id: "verse", label: "Strofa 1", content: lines.join("\n"), musicalKey: "D" },
+    ]);
+    assert.deepEqual(
+      result.flatMap((s) => s.content.split("\n")),
+      lines,
+    );
+    assert.ok(result.every((s) => s.content.split("\n").length <= 3 && s.musicalKey === "D"));
+    if (count > 1) assert.ok(result.every((s) => s.content.split("\n").length >= 2));
+  }
+  const sections = pairPresentationSlides([
+    { id: "v", label: "Strofa", content: "a\nb\nc\nd\ne" },
+    { id: "r", label: "Refren", content: "f\ng\nh" },
+    { id: "m", label: "Mesaj", content: "1\n2\n3\n4", lyricsOnly: false },
+  ]);
+  assert.deepEqual(
+    sections.map((s) => s.content),
+    ["a\nb", "c\nd\ne", "f\ng\nh", "1\n2\n3\n4"],
+  );
+  assert.equal(new Set(sections.map((s) => s.id)).size, sections.length);
+});
 import {
   DEFAULT_LIBRARY_SORT,
   libraryFilterValues,

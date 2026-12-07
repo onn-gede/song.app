@@ -13,6 +13,9 @@ dist-worker/
 .env.worker
 
 .songapp-imports/
+supabase/.temp/
+test-results/
+playwright-report/
 
 # Local source archive and PDF previews: uploaded once to private Supabase Storage.
 local-assets/
