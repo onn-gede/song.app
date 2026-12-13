@@ -16,6 +16,8 @@ export function PresentationLaunchButton({
   shortcutOnly = false,
   localOnTouch = true,
   showPairs = true,
+  pairsOnMobile = false,
+  onLaunch,
 }: {
   href: string;
   label?: string;
@@ -24,6 +26,8 @@ export function PresentationLaunchButton({
   shortcutOnly?: boolean;
   localOnTouch?: boolean;
   showPairs?: boolean;
+  pairsOnMobile?: boolean;
+  onLaunch?: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null),
     trigger = useRef<HTMLButtonElement>(null);
@@ -60,9 +64,17 @@ export function PresentationLaunchButton({
         .getScreenDetails;
       if (getDetails) {
         const details = await getDetails.call(window);
+        const external = details.screens.find((screen) => screen !== details.currentScreen);
+        if (external) {
+          launch({ left: external.left, top: external.top, width: external.width, height: external.height });
+          return;
+        }
         setScreens(
           details.screens.map((screen, index) => ({
-            ...screen,
+            left: screen.left,
+            top: screen.top,
+            width: screen.width,
+            height: screen.height,
             id: String(index),
             label: screen.label || `Ecran ${index + 1}`,
             current: screen === details.currentScreen,
@@ -76,7 +88,7 @@ export function PresentationLaunchButton({
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [launch]);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (
@@ -94,16 +106,24 @@ export function PresentationLaunchButton({
       if (!shortcutOnly && trigger.current !== document.querySelector("[data-presentation-launch]")) return;
       event.preventDefault();
       const target = new URL(href, window.location.origin);
-      if (event.shiftKey) target.searchParams.set("lines", event.key === "F5" ? "2" : "all");
+      if (event.shiftKey) target.searchParams.set("lines", event.key === "F5" ? "all" : "2");
       const targetHref = `${target.pathname}${target.search}`;
-      try {
-        const saved = JSON.parse(localStorage.getItem(LAST_SCREEN_KEY) || "null") as ProjectionScreen | null;
-        if (saved && [saved.left, saved.top, saved.width, saved.height].every(Number.isFinite)) {
-          launch(saved, targetHref);
-          return;
-        }
-      } catch {}
-      if (event.shiftKey) launch(undefined, targetHref);
+      const getDetails = (window as Window & { getScreenDetails?: () => Promise<ScreenDetails> })
+        .getScreenDetails;
+      if (getDetails) {
+        void getDetails
+          .call(window)
+          .then((details) => {
+            const external = details.screens.find((screen) => screen !== details.currentScreen);
+            launch(
+              external
+                ? { left: external.left, top: external.top, width: external.width, height: external.height }
+                : undefined,
+              targetHref,
+            );
+          })
+          .catch(() => launch(undefined, targetHref));
+      } else if (event.shiftKey) launch(undefined, targetHref);
       else void inspect();
     };
     window.addEventListener("keydown", onKey);
@@ -113,14 +133,16 @@ export function PresentationLaunchButton({
     <>
       <button
         hidden={shortcutOnly}
+        aria-label={label || "Prezintă cântarea"}
         data-projection-shortcuts={shortcutOnly ? "true" : undefined}
         data-presentation-launch={shortcutOnly ? undefined : "true"}
         ref={trigger}
         type="button"
-        title={`${label} — ${/[?&]lines=2(?:&|$)/.test(href) ? "Shift+F5" : "Shift+F6"}`}
-        aria-keyshortcuts={/[?&]lines=2(?:&|$)/.test(href) ? "Shift+F5" : "Shift+F6"}
+        title={`${label} — ${/[?&]lines=2(?:&|$)/.test(href) ? "Shift+F6" : "Shift+F5"}`}
+        aria-keyshortcuts={/[?&]lines=2(?:&|$)/.test(href) ? "Shift+F6" : "Shift+F5"}
         className={shortcutOnly ? "projection-shortcut-launch" : className}
         onClick={() => {
+          onLaunch?.();
           if (localOnTouch && window.matchMedia("(pointer: coarse)").matches) {
             window.location.assign(href);
             return;
@@ -135,7 +157,8 @@ export function PresentationLaunchButton({
         <PresentationLaunchButton
           href={`${href}${href.includes("?") ? "&" : "?"}lines=2`}
           label="Prezentare 2x2"
-          className={className}
+          className={`${className}${pairsOnMobile ? "" : " presentation-pairs-secondary"}`}
+          pairsOnMobile={pairsOnMobile}
           icon={icon}
           localOnTouch={localOnTouch}
           showPairs={false}

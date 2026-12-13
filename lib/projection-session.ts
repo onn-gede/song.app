@@ -10,6 +10,7 @@ export type ProjectionSession = {
   flash: boolean;
   error: string;
   ready: boolean;
+  fullscreen?: boolean;
 };
 let state: ProjectionSession | null = null;
 let popup: Window | null = null;
@@ -67,7 +68,7 @@ export function restoreProjectionSession() {
       /^[a-z0-9-]{1,100}$/i.test(saved.channel) &&
       new URL(saved.href, location.href).origin === location.origin
     ) {
-      update({ ...saved, ready: false, error: "" });
+      update({ ...saved, ready: false, fullscreen: false, error: "" });
       connect();
     }
   } catch {}
@@ -107,6 +108,11 @@ export function launchProjection(href: string, screen?: ProjectionScreen) {
   const channel = crypto.randomUUID();
   destination.searchParams.set("projection", "1");
   destination.searchParams.set("channel", channel);
+  destination.searchParams.set("autofullscreen", "1");
+  if (screen) {
+    destination.searchParams.set("screenLeft", String(screen.left));
+    destination.searchParams.set("screenTop", String(screen.top));
+  }
   const features = screen
     ? `popup=yes,left=${Math.round(screen.left)},top=${Math.round(screen.top)},width=${Math.max(320, Math.round(screen.width))},height=${Math.max(320, Math.round(screen.height))}`
     : "popup=yes,width=1280,height=800";
@@ -141,12 +147,14 @@ function receive(value: unknown) {
       title: typeof message.title === "string" ? message.title : state.title,
       flash: message.flash === true,
       ready: true,
+      fullscreen: message.fullscreen === true,
+      error: message.fullscreen === true ? "" : state.error,
     });
   if (message.type === "fullscreen-error")
     update({
       ...state,
       error:
-        "Browserul nu a permis ecranul complet de la distanță. Pe PC, selectează fereastra proiecției și apasă F11.",
+        "Chrome a refuzat fullscreen automat. Deschide asistentul de configurare pentru acest PC, apoi repornește complet Chrome și reia proiecția.",
     });
 }
 export function listenForProjection() {

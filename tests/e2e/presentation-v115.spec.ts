@@ -122,7 +122,7 @@ test("mobile save and Back dock stay above projection controls and the hosting b
   await page.goto("/test-fixtures");
   await page.getByRole("button", { name: "Selectează cântarea test" }).click();
   const promise = page.waitForEvent("popup");
-  await page.keyboard.press("Shift+F5");
+  await page.keyboard.press("Shift+F6");
   const output = await promise;
   await expect(page.locator(".projection-controller strong")).toHaveText("1 / 1");
   await page.bringToFront();

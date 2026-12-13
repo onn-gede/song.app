@@ -88,7 +88,16 @@ export function ProjectionControllerPanel({ session }: { session: ProjectionSess
           Închide proiecția
         </button>
       </div>
-      {session.error ? <p role="status">{session.error}</p> : null}
+      <small role="status">
+        {session.fullscreen ? "Fullscreen confirmat · fără bare de browser" : "Fullscreen încă neconfirmat"}
+      </small>
+      {session.error ? (
+        <div role="alert">
+          <p>{session.error}</p>
+          <a href="/projection-setup">Deschide asistentul de configurare</a>
+          <p>Fără configurare: activează fereastra proiectată și apasă F11.</p>
+        </div>
+      ) : null}
     </aside>
   );
 }

@@ -2,6 +2,7 @@
 import { SongLyricsTooltip } from "./SongLyricsTooltip";
 import { AssignSongCategory } from "./AssignSongCategory";
 import Link from "next/link";
+import { PresentationLaunchButton } from "./PresentationLaunchButton";
 import { collectionStyle } from "@/lib/collection-colors";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
@@ -276,26 +277,21 @@ export function SongsBulkList({
               <div className="song-library-actions">
                 <SongLyricsTooltip songId={song.id} title={song.title} />
                 {canManage ? <AssignSongCategory songId={song.id} categories={categories} /> : null}
-                <Link
-                  prefetch={false}
+                <PresentationLaunchButton
                   href={`/songs/${song.id}/present?returnTo=${encodeURIComponent(returnTo)}`}
+                  showPairs={false}
+                  label=""
                   className="song-present-button"
-                  title="Prezintă cântarea — Shift+F6"
-                  aria-label={`Prezintă ${song.title}`}
-                  onClick={() => rememberPosition(song.id)}
-                >
-                  <Icon name="play" size={16} />
-                </Link>
-                <Link
-                  prefetch={false}
+                  onLaunch={() => rememberPosition(song.id)}
+                />
+                <PresentationLaunchButton
                   href={`/songs/${song.id}/present?lines=2&returnTo=${encodeURIComponent(returnTo)}`}
-                  className="song-present-button"
-                  title="Prezentare 2x2 — Shift+F5"
-                  aria-label={`Prezentare 2x2: ${song.title}`}
-                  onClick={() => rememberPosition(song.id)}
-                >
-                  2×2
-                </Link>
+                  label="2×2"
+                  icon={false}
+                  showPairs={false}
+                  className="song-present-button presentation-pairs-secondary"
+                  onLaunch={() => rememberPosition(song.id)}
+                />
                 {canManage ? (
                   <AddSongToMeeting
                     songId={song.id}

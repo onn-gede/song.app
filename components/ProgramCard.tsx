@@ -2,6 +2,7 @@
 import { requestJson } from "@/lib/client-request";
 import type { MeetingSnapshot } from "@/lib/meeting-state";
 import Link from "next/link";
+import { PresentationLaunchButton } from "./PresentationLaunchButton";
 import { useRef, useState, useTransition } from "react";
 import { useProgramChange } from "./ProgramChangeTracker";
 import { useMeetingState } from "./MeetingState";
@@ -112,7 +113,7 @@ export function ProgramCard({
       ) : null}
       <div className="program-main">
         <div className="program-title-line-v10">
-          <span className="program-position">{displayPosition}</span>
+          {song ? <span className="program-position">{displayPosition}</span> : null}
           <div className="program-title-wrap">
             <div className="program-title">
               {song ? canManage ? <Link href={songHref}>{song.title}</Link> : song.title : textItemTitle}
@@ -210,24 +211,20 @@ export function ProgramCard({
               {song && canManage ? <SongLyricsTooltip songId={song.id} title={song.title} /> : null}
               {song?.youtube_url ? <YouTubePlayButton url={song.youtube_url} title={song.title} /> : null}
               {song && (canManage || publicSlug) ? (
-                <Link
+                <PresentationLaunchButton
+                  href={presentationHref!}
+                  showPairs={false}
                   className="btn secondary btn-compact program-song-present"
-                  href={presentationHref}
-                  title={`Prezintă ${song.title} — Shift+F6`}
-                >
-                  Prezintă
-                </Link>
+                />
               ) : null}
               {recentLabel ? <RecentUsageIcon usage={recentUsage} /> : null}
               {song && (canManage || publicSlug) ? (
-                <Link
-                  className="btn secondary btn-compact program-song-present"
+                <PresentationLaunchButton
                   href={`${presentationHref}${presentationHref?.includes("?") ? "&" : "?"}lines=2`}
-                  title="Prezentare 2x2 — Shift+F5"
-                  aria-keyshortcuts="Shift+F5"
-                >
-                  Prezentare 2x2
-                </Link>
+                  label="Prezentare 2x2"
+                  showPairs={false}
+                  className="btn secondary btn-compact program-song-present presentation-pairs-secondary"
+                />
               ) : null}
             </div>
           </div>

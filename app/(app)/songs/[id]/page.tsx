@@ -1,3 +1,4 @@
+import { PresentationLaunchButton } from "@/components/PresentationLaunchButton";
 import { UsageRefresh } from "@/components/UsageRefresh";
 import Link from "next/link";
 import { SongUsageHistory, type UsageHistory } from "@/components/SongUsageHistory";
@@ -200,22 +201,12 @@ export default async function SongDetailPage({ params, searchParams }: PageProps
                 Versete
               </Link>
             ) : null}
-            <Link
-              title="Prezentare — Shift+F6"
-              aria-keyshortcuts="Shift+F6"
-              className="btn secondary btn-compact"
+            <PresentationLaunchButton
               href={withReturn(`/songs/${song.id}/present`)}
-            >
-              Prezentare
-            </Link>
-            <Link
+              label="Prezentare"
+              pairsOnMobile
               className="btn secondary btn-compact"
-              href={withReturn(`/songs/${song.id}/present?lines=2`)}
-              title="Prezentare 2x2 — Shift+F5"
-              aria-keyshortcuts="Shift+F5"
-            >
-              Prezentare 2x2
-            </Link>
+            />
             <a className="btn secondary btn-compact" href={`/api/songs/${song.id}/freeshow`} download>
               FreeShow .show ↓
             </a>
@@ -263,7 +254,7 @@ export default async function SongDetailPage({ params, searchParams }: PageProps
                   />
                 )}
                 <Link
-                  title="Prezentare — Shift+F6"
+                  title="Prezentare — Shift+F5"
                   className="btn secondary btn-compact"
                   href={withReturn(`/songs/${song.id}/present`)}
                 >

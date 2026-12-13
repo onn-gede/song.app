@@ -22,14 +22,14 @@ test("Enter creates a continuation with the same label, focuses it and preserves
   await expect(text.nth(1)).toHaveValue("Continuare strofa");
   await expect(page.locator(".app-global-loader")).toHaveCount(0);
 });
-test("Shift+F5 opens selected lyrics; saving updates the already open projection", async ({
+test("Shift+F6 opens selected lyrics; saving updates the already open projection", async ({
   page,
   context,
 }) => {
   await page.goto("/test-fixtures");
   await page.getByRole("button", { name: "Selectează cântarea test" }).click();
   const popupPromise = page.waitForEvent("popup");
-  await page.keyboard.press("Shift+F5");
+  await page.keyboard.press("Shift+F6");
   const projection = await popupPromise;
   await projection.bringToFront();
   await expect(projection.locator(".presentation-lyrics")).toContainText("Primul vers");

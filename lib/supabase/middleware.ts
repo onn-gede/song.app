@@ -13,6 +13,9 @@ export async function updateSession(request: NextRequest) {
   if (/^\/api\/meetings\/[0-9a-f-]{36}\/live$/i.test(path) && ["GET", "PATCH"].includes(request.method))
     return NextResponse.next();
   if (path === "/manifest.webmanifest") return NextResponse.next();
+  // Public, static diagnostic content: no song data or account access.
+  if (path === "/projection-test" || path === "/downloads/SongApp-Proiectie-Windows.zip")
+    return NextResponse.next();
   if (path === "/biblioteca" || path.startsWith("/biblioteca/")) return NextResponse.next();
   if (path === "/pdf.worker-5.4.296.min.mjs" || path === "/notifications-sw.js") return NextResponse.next();
   if (

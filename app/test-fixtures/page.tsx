@@ -1,3 +1,5 @@
+import { RecentUsageIcon } from "@/components/RecentUsageIcon";
+import { ProjectionSetupWizard } from "@/components/ProjectionSetupWizard";
 import { NativityNote, FestiveBrandMark } from "@/components/NativityDecor";
 import { WorkspaceShell } from "@/components/WorkspaceShell";
 import { PublicPrograms } from "@/components/PublicPrograms";
@@ -24,6 +26,24 @@ export default async function FixturePage({
   const text = decodeURIComponent(jar.get("songapp_test_text")?.value || "Primul vers\nAl doilea vers");
   const revision = jar.get("songapp_test_revision")?.value || "0";
   const query = await searchParams;
+  if (query.screen === "projection-setup")
+    return (
+      <main>
+        <ProjectionSetupWizard />
+      </main>
+    );
+  if (query.screen === "usage")
+    return (
+      <RecentUsageIcon
+        usage={{
+          song_id: ID,
+          title: "Cântare test",
+          last_used_at: "2026-12-01T10:00:00Z",
+          last_meeting_title: "Repetiție test",
+          times_used: 2,
+        }}
+      />
+    );
   if (query.screen === "nativity")
     return (
       <WorkspaceShell

@@ -47,7 +47,10 @@ export default async function SongsPage({ searchParams }: { searchParams?: Promi
   const params: LibraryFilters = hasExplicitLibraryFilters(requestedParams)
     ? requestedParams
     : { ...defaults, ...(saved || {}) };
-  const filters = libraryFilterValues(params, defaults);
+  const filters = libraryFilterValues(
+    params,
+    hasExplicitLibraryFilters(requestedParams) ? { sort: DEFAULT_LIBRARY_SORT } : defaults,
+  );
   const unpaginated = filters.view === "all";
   const pageSize = unpaginated ? LIBRARY_ALL_PAGE_SIZE : PAGE_SIZE;
   const page = unpaginated ? 1 : libraryPage(requestedParams.page);

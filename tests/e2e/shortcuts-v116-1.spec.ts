@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test("Shift+F5 projects pairs, Shift+F6 projects whole sections and hover advertises shortcuts", async ({
+test("Shift+F6 projects pairs, Shift+F5 projects whole sections and hover advertises shortcuts", async ({
   page,
   context,
 }) => {
@@ -15,14 +15,14 @@ test("Shift+F5 projects pairs, Shift+F6 projects whole sections and hover advert
   await page.goto("/test-fixtures");
   await page.getByRole("button", { name: "Selectează cântarea test" }).click();
   const first = page.waitForEvent("popup");
-  await page.keyboard.press("Shift+F5");
+  await page.keyboard.press("Shift+F6");
   const paired = await first;
   await expect(paired).toHaveURL(/lines=2/);
   await expect(page.locator(".projection-controller strong")).toHaveText("1 / 2");
   await expect(paired.locator(".presentation-lyrics")).toHaveText("Unu\nDoi");
   await page.bringToFront();
   const second = page.waitForEvent("popup");
-  await page.keyboard.press("Shift+F6");
+  await page.keyboard.press("Shift+F5");
   const whole = await second;
   await expect(whole).toHaveURL(/lines=all/);
   await expect(page.locator(".projection-controller strong")).toHaveText("1 / 1");
@@ -33,12 +33,11 @@ test("Shift+F5 projects pairs, Shift+F6 projects whole sections and hover advert
     .getByRole("button", { name: "Închide proiecția", exact: true })
     .click();
   await page.goto("/test-fixtures?screen=launch");
-  await expect(page.getByRole("button", { name: "Prezentare 2x2", exact: true })).toHaveAttribute(
-    "title",
-    /Shift\+F5/,
-  );
+  await expect(
+    page.getByRole("button", { name: "Prezentare 2x2", exact: true, includeHidden: true }),
+  ).toHaveAttribute("title", /Shift\+F6/);
   await expect(page.getByRole("button", { name: "Prezintă", exact: true })).toHaveAttribute(
     "title",
-    /Shift\+F6/,
+    /Shift\+F5/,
   );
 });

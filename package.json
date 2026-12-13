@@ -1,6 +1,6 @@
 {
   "name": "songapp-next-mvp",
-  "version": "0.47.0",
+  "version": "0.48.2",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -24,7 +24,8 @@
     "import:black-book": "node --env-file-if-exists=.env.local scripts/import-black-ppt.mjs",
     "import:books": "node --env-file=.env.local scripts/import-books.mjs",
     "import:black-ppt": "node --env-file-if-exists=.env.local scripts/import-black-ppt.mjs",
-    "test:ppt-assets": "node --test tests/black-ppt-assets.test.mjs"
+    "test:ppt-assets": "node --test tests/black-ppt-assets.test.mjs",
+    "projection:setup": "node scripts/build-projection-setup.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "0.10.3",

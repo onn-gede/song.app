@@ -207,8 +207,8 @@ export function SongPresentation({
           <div className="presentation-source-options">
             <Link
               className="presentation-link"
-              title={paired ? "Prezentare — Shift+F6" : "Prezentare 2x2 — Shift+F5"}
-              aria-keyshortcuts={paired ? "Shift+F6" : "Shift+F5"}
+              title={paired ? "Prezentare — Shift+F5" : "Prezentare 2x2 — Shift+F6"}
+              aria-keyshortcuts={paired ? "Shift+F5" : "Shift+F6"}
               href={`${pathname}?${new URLSearchParams({ ...Object.fromEntries(query), lines: paired ? "all" : "2" })}`}
             >
               {paired ? "Prezentare" : "Prezentare 2x2"}

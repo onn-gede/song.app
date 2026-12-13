@@ -1,0 +1,22 @@
+﻿SongApp - Configurare proiectie pentru Chrome pe Windows
+
+1. Extrage TOATE fisierele din ZIP intr-un folder.
+2. Deschide START-CONFIGURARE.cmd cu dublu click.
+3. Urmeaza pasii asistentului si apasa Configureaza.
+4. Confirma cererea Windows de administrator. Permisiunile raman pentru utilizatorul care a pornit asistentul, inclusiv daca alt administrator confirma.
+5. Inchide complet Chrome si redeschide SongApp.
+6. In Setari -> Configurare proiectie, detecteaza ecranele si porneste testul.
+
+Nu necesita Node.js si nu porneste un serviciu. Ruleaza o singura data pe fiecare PC folosit la proiectie, pentru fiecare cont Windows utilizat. Celelalte PC-uri nu necesita configurare.
+
+Se adauga numai AutomaticFullscreenAllowedForUrls si PopupsAllowedForUrls pentru adresele exacte:
+https://songappbcb.netlify.app
+http://localhost:3000
+http://127.0.0.1:3000
+
+Evidenta intrarilor adaugate: HKEY_CURRENT_USER\Software\SongApp\ProjectionSetup, AddedPolicies.
+Valorile existente sunt pastrate. Anuleaza configurarea elimina numai intrarile proprii ramase nemodificate. Nu se modifica drepturi de acces in registru si nu se elimina politici de blocare. Chrome poate afisa Gestionat de organizatia dvs. din cauza politicilor locale.
+
+Daca administratorul refuza sau organizatia blocheaza fullscreen automat, configurarea nu poate garanta proiectionarea automata. Alternativa ocazionala: fereastra proiectata -> F11. Pentru configurare cere ajutor administratorului PC-ului.
+
+Utilizatorii care au aplicat scriptul manual v119.1 pastreaza permisiunile deja existente; asistentul nu si le atribuie si nu le sterge. Revenirea pentru acele intrari se face cu scriptul RESTAUREAZA-CHROME-FULLSCREEN.ps1 din v119.1.

@@ -1,7 +1,8 @@
 "use client";
-import { useRef, useState, useTransition, type ReactNode } from "react";
+import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { createPortal } from "react-dom";
 import { saveSongLyricsFormAction, type LyricsSaveResult } from "@/features/songs/server/lyrics";
 export function LyricsSaveForm({
   children,
@@ -12,6 +13,8 @@ export function LyricsSaveForm({
   action?: (data: FormData) => Promise<LyricsSaveResult>;
   mobileReturnHref?: string;
 }) {
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
   const [pending, start] = useTransition();
   const [error, setError] = useState("");
   const locked = useRef(false);
@@ -19,7 +22,7 @@ export function LyricsSaveForm({
   return (
     <form
       id="song-lyrics-form"
-      className="lyrics-save-form"
+      className={`lyrics-save-form${mobileReturnHref ? " has-mobile-dock" : ""}`}
       aria-busy={pending}
       onSubmit={(event) => {
         event.preventDefault();
@@ -62,16 +65,19 @@ export function LyricsSaveForm({
       >
         {children}
       </fieldset>
-      {mobileReturnHref ? (
-        <footer className="lyrics-mobile-dock">
-          <button type="submit" className="btn" disabled={pending}>
-            {pending ? "Se salvează…" : "Salvează versurile"}
-          </button>
-          <Link className="btn secondary" href={mobileReturnHref}>
-            ← Înapoi
-          </Link>
-        </footer>
-      ) : null}
+      {mobileReturnHref && mounted
+        ? createPortal(
+            <footer className="lyrics-mobile-dock">
+              <button type="submit" form="song-lyrics-form" className="btn" disabled={pending}>
+                {pending ? "Se salvează…" : "Salvează versurile"}
+              </button>
+              <Link className="btn secondary" href={mobileReturnHref}>
+                ← Înapoi
+              </Link>
+            </footer>,
+            document.body,
+          )
+        : null}
     </form>
   );
 }

@@ -28,6 +28,16 @@ export default async function AdminPage() {
       </div>
 
       <nav className="admin-tool-grid" aria-label="Instrumente de administrare">
+        <Link href="/projection-setup" className="admin-tool-card admin-tool-primary">
+          <span className="admin-tool-icon">
+            <Icon name="play" />
+          </span>
+          <span>
+            <strong>Configurare proiecție · acest PC</strong>
+            <small>Asistent Windows, detectare ecrane și test fullscreen.</small>
+          </span>
+          <Icon name="chevron" size={18} />
+        </Link>
         <Link href="/admin/users" className="admin-tool-card admin-tool-primary">
           <span className="admin-tool-icon">
             <Icon name="users" />

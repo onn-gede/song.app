@@ -128,7 +128,7 @@ export function SongLyricsTooltip({
           if (!pinned) setOpen(false);
         }}
         onClick={() => {
-          if (window.matchMedia("(hover: none)").matches) setPinned(true);
+          setPinned(true);
           show();
         }}
       >

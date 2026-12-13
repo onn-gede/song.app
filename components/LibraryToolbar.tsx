@@ -23,7 +23,7 @@ function valuesFromRoute(params: ReturnType<typeof useSearchParams>, initialFilt
     number: params.get("number") ?? initialFilters.number,
     status: params.get("status") ?? initialFilters.status,
     sort: params.get("sort") ?? initialFilters.sort,
-    view: params.get("view") === "all" || initialFilters.view === "all" ? "all" : "paged",
+    view: (params.get("view") ?? initialFilters.view) === "all" ? "all" : "paged",
   };
 }
 
@@ -36,7 +36,7 @@ export function LibraryToolbar({
   categories,
   keys,
   initialFilters,
-  defaultCollection,
+  defaultCollection: _defaultCollection,
   basePath = "/songs",
 }: {
   collections: Option[];
@@ -118,7 +118,7 @@ export function LibraryToolbar({
     queryDraftChanged.current = true;
     const next: Values = {
       q: "",
-      collection: defaultCollection,
+      collection: "",
       category: "",
       key: "",
       number: "",

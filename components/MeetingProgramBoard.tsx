@@ -139,7 +139,7 @@ export function MeetingProgramBoard({
                   key={item.id}
                   item={item}
                   meetingId={meetingId}
-                  displayPosition={index + 1}
+                  displayPosition={group.slice(0, index + 1).filter((entry) => !!entry.song_id).length}
                   canManage={canManage}
                   draggable={canManage && !pending}
                   first={index === 0}

@@ -78,6 +78,7 @@ export function libraryFilterSearchParams(filters: LibraryFilterValues, page = 1
     const stored = key === "q" ? value : value.trim();
     if (stored.trim() && !(key === "view" && stored === "paged")) params.set(key, stored);
   }
+  params.set("collection", filters.collection);
   params.set("page", String(page));
   return params;
 }

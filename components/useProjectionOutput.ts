@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, type Dispatch, type SetStateAction, type RefObject } from "react";
+import { requestProjectionFullscreen } from "@/lib/projection-fullscreen";
 type Setter<T> = Dispatch<SetStateAction<T>>;
 export function useProjectionOutput({
   enabled,
@@ -29,10 +30,17 @@ export function useProjectionOutput({
     current.current = { index, total, title, flash };
   }, [index, total, title, flash]);
   const broadcast = useRef<BroadcastChannel | null>(null);
+  const fullscreenStarted = useRef("");
   useEffect(() => {
     if (!enabled || !channel) return;
     const publish = (type = "state") => {
-      const message = { source: "songapp-projection", channel, type, ...current.current };
+      const message = {
+        source: "songapp-projection",
+        channel,
+        type,
+        fullscreen: !!document.fullscreenElement,
+        ...current.current,
+      };
       broadcast.current?.postMessage(message);
       try {
         window.opener?.postMessage(message, window.location.origin);
@@ -54,13 +62,9 @@ export function useProjectionOutput({
       if (message.type === "close") window.close();
       if (message.type === "request-state") publish();
       if (message.type === "fullscreen") {
-        try {
-          const request = shell.current?.requestFullscreen?.();
-          if (!request) publish("fullscreen-error");
-          else void request.catch(() => publish("fullscreen-error"));
-        } catch {
-          publish("fullscreen-error");
-        }
+        void requestProjectionFullscreen()
+          .then(() => publish())
+          .catch(() => publish("fullscreen-error"));
       }
     };
     try {
@@ -71,12 +75,30 @@ export function useProjectionOutput({
     const onMessage = (e: MessageEvent) => {
       if (e.origin === window.location.origin && e.data?.source === "songapp-projection") handle(e.data);
     };
+    let enteredFullscreen = !!document.fullscreenElement;
+    const onFullscreen = () => {
+      if (document.fullscreenElement) {
+        enteredFullscreen = true;
+        publish();
+      } else if (enteredFullscreen) window.close();
+    };
+    document.addEventListener("fullscreenchange", onFullscreen);
     const onUnload = () => publish("closed");
     window.addEventListener("message", onMessage);
     window.addEventListener("beforeunload", onUnload);
     publish();
+    if (
+      new URLSearchParams(location.search).get("autofullscreen") === "1" &&
+      fullscreenStarted.current !== channel
+    ) {
+      fullscreenStarted.current = channel;
+      void requestProjectionFullscreen()
+        .then(() => publish())
+        .catch(() => publish("fullscreen-error"));
+    }
     const timer = setInterval(() => publish(), 2500);
     return () => {
+      document.removeEventListener("fullscreenchange", onFullscreen);
       window.removeEventListener("message", onMessage);
       clearInterval(timer);
       window.removeEventListener("beforeunload", onUnload);
@@ -86,7 +108,16 @@ export function useProjectionOutput({
   }, [enabled, channel, setIndex, setFontScale, setFlash, shell]);
   useEffect(() => {
     if (!enabled || !channel) return;
-    const message = { source: "songapp-projection", channel, type: "state", index, total, title, flash };
+    const message = {
+      source: "songapp-projection",
+      channel,
+      type: "state",
+      fullscreen: !!document.fullscreenElement,
+      index,
+      total,
+      title,
+      flash,
+    };
     broadcast.current?.postMessage(message);
     try {
       window.opener?.postMessage(message, window.location.origin);
