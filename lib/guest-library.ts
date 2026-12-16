@@ -1,4 +1,9 @@
-export type GuestSource = { collection_id: string; collection: string; number: string | null };
+export type GuestSource = {
+  collection_id: string;
+  collection: string;
+  number: string | null;
+  notebook_number?: number | null;
+};
 export type GuestSong = { id: string; title: string; sources: GuestSource[] };
 export type GuestLibraryPage = {
   total: number;

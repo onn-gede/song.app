@@ -72,6 +72,7 @@ export function GuestLibrary({
             <div className="guest-sources">
               {song.sources.map((source, i) => (
                 <span key={`${source.collection_id}-${i}`}>
+                  {source.notebook_number ? `Caiet ${source.notebook_number} · ` : ""}
                   {source.number ? `Nr. ${source.number} · ` : ""}
                   {source.collection}
                 </span>

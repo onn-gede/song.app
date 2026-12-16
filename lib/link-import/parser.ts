@@ -1,3 +1,4 @@
+import { LinkImportError } from "./errors";
 import { createHash } from "node:crypto";
 import { fetchPublicPage, validatePublicUrl, type PublicPage } from "./public-page";
 import { load } from "cheerio";
@@ -18,12 +19,15 @@ export function normalizeSongUrl(value: string) {
   const url = validatePublicUrl(value);
   url.hash = "";
   if (["www.resursecrestine.ro", "resursecrestine.ro"].includes(url.hostname)) {
-    const match = url.pathname.match(/^\/cantece\/(\d+)\/([^/]+)\/?$/);
+    const match = url.pathname.match(/^\/(cantece|poezii)\/(\d+)\/([^/]+)\/?$/);
     if (url.protocol !== "https:" || !match)
-      throw new Error("Folosește linkul direct al unei cântări Resurse Creștine.");
+      throw new LinkImportError("Folosește linkul direct al unei cântări Resurse Creștine.");
     return {
-      url: `https://www.resursecrestine.ro/cantece/${match[1]}/${match[2]}`,
-      sourceKey: `resursecrestine:${match[1]}`,
+      url: `https://www.resursecrestine.ro/${match[1]}/${match[2]}/${match[3]}`,
+      sourceKey:
+        match[1] === "cantece"
+          ? `resursecrestine:${match[2]}`
+          : `web:${createHash("sha256").update(`https://www.resursecrestine.ro/${match[1]}/${match[2]}/${match[3]}`).digest("hex")}`,
     };
   }
   if (url.hostname === "www.melodia.ro") url.hostname = "melodia.ro";
@@ -174,7 +178,8 @@ function parseResursePage(html: string, sourceUrl: string): LinkPreview {
       $("h1").first().text() ||
       titleNode.text(),
   );
-  if (!title || title.length > 300) throw new Error("Nu am putut identifica titlul cântării în pagină.");
+  if (!title || title.length > 300)
+    throw new LinkImportError("Nu am putut identifica titlul cântării în pagină.");
   const meta = $(".dottedSection.clearfix").first();
   const author = clean(meta.find('a[href*="/index-autori/"]:not([href*="/album/"])').first().text());
   const album = clean(meta.find('a[href*="/album/"]').first().text());
@@ -198,11 +203,11 @@ function parseResursePage(html: string, sourceUrl: string): LinkPreview {
     text = clean(blocks.join("\n\n"));
   }
   if (text.length < 20 || text.length > 100000)
-    throw new Error(
+    throw new LinkImportError(
       "Nu am identificat versurile. Poți folosi importul din text și verifica manual cântarea.",
     );
   const parsed = sectionsFromLyrics(text);
-  if (!parsed.sections.length) throw new Error("Cântarea nu conține secțiuni cu versuri.");
+  if (!parsed.sections.length) throw new LinkImportError("Cântarea nu conține secțiuni cu versuri.");
   return {
     ...source,
     title,
@@ -235,42 +240,58 @@ function genericSongPage(html: string, sourceUrl: string): LinkPreview {
   const title = clean(
     composition?.name || heading.text() || $("meta[property='og:title']").attr("content") || "",
   );
-  if (!title || title.length > 300) throw new Error("Nu am identificat titlul cântării.");
+  if (!title || title.length > 300) throw new LinkImportError("Nu am identificat titlul cântării.");
   const sections: LinkSection[] = [];
   const seen = new Set<string>();
   let verse = 0;
-  const container = $(".lyrics-container").first();
-  container.children("[data-section-key]").each((_, node) => {
-    const el = $(node),
-      key = el.attr("data-section-key") || "";
-    if (seen.has(key)) return;
-    seen.add(key);
-    const token = key.split("-")[0];
-    const type = /chorus|refren/.test(token)
-      ? "chorus"
-      : /bridge/.test(token)
-        ? "bridge"
-        : /outro|ending|final/.test(token)
-          ? "ending"
-          : /pre/.test(token)
-            ? "prechorus"
-            : "verse";
-    const part = el.clone();
-    part.find(".chord,.section-label,script,style,button").remove();
-    part.find("br").replaceWith("\n");
-    const content = stripSectionMarkerLines(part.text());
-    if (!content) return;
-    const label =
-      type === "verse"
-        ? `Strofa ${++verse}`
-        : (
-            { chorus: "Refren", bridge: "Bridge", ending: "Final", prechorus: "Pre-refren" } as Record<
-              string,
-              string
-            >
-          )[type];
-    sections.push({ section_type: type, section_label: label, position: sections.length + 1, content });
-  });
+  const container = $(
+    ".lyrics-container,.song-lyrics,[data-lyrics-container],[data-lyrics],#lyrics,.lyrics,.poem,.poetry",
+  ).first();
+  container
+    .children(
+      "[data-section-key],[data-section-type],.verse,.chorus,.stanza,.strofa,.refren,.bridge,.prechorus",
+    )
+    .each((index, node) => {
+      const el = $(node),
+        key = el.attr("data-section-key") || `section-${index}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      const token =
+        el.attr("data-section-type") || el.attr("data-section-key") || el.attr("class") || "verse";
+      const type = /pre[- ]?(chorus|refren)/i.test(token)
+        ? "prechorus"
+        : /chorus|refren/.test(token)
+          ? "chorus"
+          : /bridge/.test(token)
+            ? "bridge"
+            : /outro|ending|final/.test(token)
+              ? "ending"
+              : /pre/.test(token)
+                ? "prechorus"
+                : "verse";
+      const part = el.clone();
+      part
+        .find(
+          "h1,h2,h3,h4,h5,h6,.chord,.chord-name,.chord-symbol,.section-label,.section-title,.verse-label,script,style,button",
+        )
+        .remove();
+      part.find("[data-chord]").each((_, note) => {
+        if ($(note).text().trim() === $(note).attr("data-chord")) $(note).remove();
+      });
+      part.find("br").replaceWith("\n");
+      const content = stripSectionMarkerLines(part.text());
+      if (!content) return;
+      const label =
+        type === "verse"
+          ? `Strofa ${++verse}`
+          : (
+              { chorus: "Refren", bridge: "Bridge", ending: "Final", prechorus: "Pre-refren" } as Record<
+                string,
+                string
+              >
+            )[type];
+      sections.push({ section_type: type, section_label: label, position: sections.length + 1, content });
+    });
   if (!sections.length) {
     let text = "";
     const lyric = composition?.lyrics;
@@ -289,16 +310,34 @@ function genericSongPage(html: string, sourceUrl: string): LinkPreview {
         ".lyrics-content",
         ".songtext",
         ".song-text",
+        ".lyrics-container",
+        ".versuri",
+        ".poem",
+        ".poetry",
+        ".poem-text",
+        ".poetry-text",
+        ".poem-content",
+        '[itemprop="text"]',
+        ".entry-content pre",
+        "article pre",
       ];
       for (const selector of selectors) {
-        const found = $(selector);
+        const found = $(selector)
+          .filter((_, node) => !$(node).parents(selector).length)
+          .first();
         if (!found.length) continue;
         text = found
           .map((_, node) => {
             const el = $(node).clone();
-            el.find("script,style,nav,button,.chord,.comments,.advertisement").remove();
+            el.find(
+              "h1,script,style,nav,button,.chord,.chord-name,.chord-symbol,.comments,.advertisement,header,footer,aside,.share,.social,.related",
+            ).remove();
+            el.find("[data-chord]").each((_, note) => {
+              if ($(note).text().trim() === $(note).attr("data-chord")) $(note).remove();
+            });
             el.find("br").replaceWith("\n");
-            el.find("p,section").append("\n\n");
+            el.find("p,section,blockquote").append("\n\n");
+            el.find(".verse,.chorus,.stanza,.strofa,.refren").append("\n\n");
             return clean(el.text());
           })
           .get()
@@ -307,14 +346,13 @@ function genericSongPage(html: string, sourceUrl: string): LinkPreview {
       }
     }
     if (!text) {
-      // Ultimul fallback este limitat la conținutul principal și este acceptat
-      // numai când găsim etichete explicite de secțiune. Astfel putem citi mai
-      // multe site-uri fără să importăm meniuri, comentarii sau reclame.
-      for (const selector of ["article", "main"]) {
+      // Accept only explicit section markers or bounded multiline stanzas from
+      // the main content, never the whole page with menus and comments.
+      for (const selector of [".entry-content", ".post-content", "article", "main"]) {
         const found = $(selector).first();
         if (!found.length) continue;
         const el = found.clone();
-        el.find("script,style,nav,header,footer,button,aside,form,.comments,.advertisement,.ads").remove();
+        el.find("h1,script,style,nav,header,footer,button,aside,form,.comments,.advertisement,.ads").remove();
         el.find("br").replaceWith("\n");
         el.find("p,section,div").append("\n");
         const candidate = clean(el.text());
@@ -323,13 +361,31 @@ function genericSongPage(html: string, sourceUrl: string): LinkPreview {
           text = candidate;
           break;
         }
+        const stanzas = el
+          .find("p,pre,blockquote")
+          .filter((_, node) => !$(node).parents("p,pre,blockquote").length)
+          .map((_, node) => clean($(node).text()))
+          .get()
+          .filter((block) => {
+            const lines = block.split("\n").filter(Boolean);
+            return (
+              lines.length >= 2 &&
+              lines.length <= 30 &&
+              lines.every((line) => line.length <= 180) &&
+              !/cookie|subscribe|autentific|comentarii|newsletter/i.test(block)
+            );
+          });
+        if (stanzas.reduce((n, block) => n + block.split("\n").length, 0) >= 4) {
+          text = stanzas.join("\n\n");
+          break;
+        }
       }
     }
     sections.push(...sectionsFromLyrics(text).sections);
   }
   const lyricsText = lyricsFromSections(sections);
   if (lyricsText.length < 20 || lyricsText.length > 100000 || !sections.length)
-    throw new Error(
+    throw new LinkImportError(
       "Nu am găsit un bloc de versuri în această pagină. Site-ul poate necesita JavaScript sau poate bloca citirea. Folosește importul din text.",
     );
   let verseIndex = 0;
@@ -364,7 +420,7 @@ function parsePlainText(text: string, sourceUrl: string): LinkPreview {
   const cleaned = clean(text);
   const parsed = sectionsFromLyrics(cleaned);
   if (!parsed.sections.length || lyricsFromSections(parsed.sections).length < 20)
-    throw new Error("Textul din link nu conține suficiente versuri.");
+    throw new LinkImportError("Textul din link nu conține suficiente versuri.");
   const fileName = decodeURIComponent(
     new URL(source.url).pathname.split("/").filter(Boolean).at(-1) || "Cântare",
   )
@@ -391,39 +447,55 @@ export async function readSongUrl(
   deps: { readPage?: (url: string) => Promise<PublicPage> } = {},
 ): Promise<LinkPreview> {
   let source = normalizeSongUrl(value);
+  let fetchUrl = source.url;
+  const visited = new Set<string>();
   for (let step = 0; step < 4; step++) {
+    if (visited.has(fetchUrl))
+      throw new LinkImportError("Sursa redirecționează în buclă. Folosește adresa finală din browser.");
+    visited.add(fetchUrl);
     let response: PublicPage;
     try {
-      response = await (deps.readPage || fetchPublicPage)(source.url);
+      response = await (deps.readPage || fetchPublicPage)(fetchUrl);
     } catch (error) {
-      const message = error instanceof Error ? error.message : "";
-      throw new Error(
-        /publică|prea mare|decodată/.test(message)
-          ? message
-          : "Pagina nu poate fi citită momentan. Verifică linkul și conexiunea sau folosește importul din text.",
-      );
+      const code = error && typeof error === "object" && "code" in error ? String(error.code) : "";
+      const message = ["ENOTFOUND", "EAI_AGAIN"].includes(code)
+        ? "Adresa site-ului nu a putut fi găsită momentan. Verifică linkul și conexiunea, apoi încearcă din nou."
+        : ["ABORT_ERR", "ETIMEDOUT"].includes(code)
+          ? "Site-ul nu a răspuns în timpul disponibil. Încearcă din nou sau folosește importul din text."
+          : [
+                "CERT_HAS_EXPIRED",
+                "UNABLE_TO_VERIFY_LEAF_SIGNATURE",
+                "DEPTH_ZERO_SELF_SIGNED_CERT",
+                "ERR_TLS_CERT_ALTNAME_INVALID",
+              ].includes(code)
+            ? "Certificatul de securitate al site-ului nu poate fi validat. Folosește o sursă cu certificat valid sau importul din text."
+            : "Pagina nu poate fi citită momentan. Verifică linkul și conexiunea sau folosește importul din text.";
+      throw new LinkImportError(error instanceof LinkImportError ? error.message : message);
     }
     if ([301, 302, 303, 307, 308].includes(response.status)) {
-      if (!response.location) throw new Error("Redirecționare incompletă.");
-      const next = normalizeSongUrl(new URL(response.location, source.url).href);
+      if (!response.location) throw new LinkImportError("Redirecționare incompletă.");
+      const destination = validatePublicUrl(new URL(response.location, fetchUrl).href);
+      const next = normalizeSongUrl(destination.href);
       if (source.sourceKey.startsWith("resursecrestine:") && next.sourceKey !== source.sourceKey)
-        throw new Error("Linkul redirecționează către altă cântare. Folosește adresa finală.");
+        throw new LinkImportError("Linkul redirecționează către altă cântare. Folosește adresa finală.");
       source = next;
+      // Canonical identity is independent from the actual redirect target (e.g. www).
+      fetchUrl = destination.href;
       continue;
     }
     if (response.status !== 200)
-      throw new Error(
+      throw new LinkImportError(
         [403, 429].includes(response.status)
           ? "Sursa nu permite citirea momentan. Folosește importul din text."
           : `Pagina nu este disponibilă (HTTP ${response.status}).`,
       );
     if (!/text\/html|application\/xhtml\+xml|text\/plain/i.test(response.contentType))
-      throw new Error("Linkul nu returnează o pagină HTML sau text simplu.");
+      throw new LinkImportError("Linkul nu returnează o pagină HTML sau text simplu.");
     if (Buffer.byteLength(response.html) > 2 * 1024 * 1024)
-      throw new Error("Pagina este prea mare pentru preview.");
+      throw new LinkImportError("Pagina este prea mare pentru preview.");
     return /text\/plain/i.test(response.contentType)
       ? parsePlainText(response.html, source.url)
       : parseSongPage(response.html, source.url);
   }
-  throw new Error("Prea multe redirecționări. Folosește linkul direct.");
+  throw new LinkImportError("Prea multe redirecționări. Folosește linkul direct.");
 }

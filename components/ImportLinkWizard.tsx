@@ -1,4 +1,6 @@
 "use client";
+import { NotebookField } from "./CollectionImportFields";
+import { isChoirCollection } from "@/lib/notebooks";
 import Link from "next/link";
 import { useRef, useState, useTransition } from "react";
 import {
@@ -16,7 +18,14 @@ import {
 } from "@/lib/section-editor";
 
 type Collection = { id: string; name: string; short_code?: string | null };
-export function ImportLinkWizard({ collections }: { collections: Collection[] }) {
+export function ImportLinkWizard({
+  collections,
+  notebooks = {},
+}: {
+  collections: Collection[];
+  notebooks?: Record<string, number[]>;
+}) {
+  const [books, setBooks] = useState<Record<string, string>>({});
   const [url, setUrl] = useState("");
   const [preview, setPreview] = useState<LinkImportPreview | null>(null);
   const [title, setTitle] = useState("");
@@ -42,7 +51,12 @@ export function ImportLinkWizard({ collections }: { collections: Collection[] })
     setSaved(null);
     start(async () => {
       try {
-        const result = await previewSongLinkAction(url);
+        const outcome = await previewSongLinkAction(url);
+        if (!outcome.ok) {
+          setError(outcome.error);
+          return;
+        }
+        const result = outcome.data;
         setPreview(result);
         setTitle(result.title);
         setSections(result.sections);
@@ -62,8 +76,10 @@ export function ImportLinkWizard({ collections }: { collections: Collection[] })
             .join("\n"),
         );
         window.setTimeout(() => previewHeading.current?.focus(), 0);
-      } catch (e) {
-        setError(e instanceof Error ? e.message : "Nu am putut citi linkul.");
+      } catch {
+        setError(
+          "Citirea linkului nu a fost finalizată. Verifică sesiunea și conexiunea, apoi încearcă din nou.",
+        );
       } finally {
         flight.current = false;
       }
@@ -77,22 +93,32 @@ export function ImportLinkWizard({ collections }: { collections: Collection[] })
     start(async () => {
       try {
         const lyricsText = lyricsFromStructuredSections(sections);
-        setSaved(
-          await saveSongLinkAction({
-            url: preview.url,
-            title,
-            lyricsText,
-            sections,
-            collectionIds: selected,
-            existingSongId: existing || null,
-            notes,
-            structure: structure || structureFromSections(sections),
-            songNumber: number,
-            youtubeUrl,
-          }),
+        const outcome = await saveSongLinkAction({
+          url: preview.url,
+          title,
+          lyricsText,
+          sections,
+          collectionIds: selected,
+          notebooks: Object.fromEntries(
+            selected
+              .filter((id) => isChoirCollection(collections.find((c) => c.id === id)))
+              .map((id) => [id, Number(books[id])]),
+          ),
+          existingSongId: existing || null,
+          notes,
+          structure: structure || structureFromSections(sections),
+          songNumber: number,
+          youtubeUrl,
+        });
+        if (!outcome.ok) {
+          setError(outcome.error);
+          return;
+        }
+        setSaved(outcome.data);
+      } catch {
+        setError(
+          "Salvarea nu a fost confirmată. Verifică în colecție înainte de reîncercare; preview-ul este păstrat.",
         );
-      } catch (e) {
-        setError(e instanceof Error ? e.message : "Salvarea a eșuat. Preview-ul este păstrat.");
       } finally {
         flight.current = false;
       }
@@ -124,8 +150,8 @@ export function ImportLinkWizard({ collections }: { collections: Collection[] })
         </button>
       </form>
       <p className="muted small">
-        Linkuri publice Melodia, Resurse Creștine și alte site-uri cu versuri identificabile. Verifică
-        întotdeauna preview-ul.
+        Linkuri publice Melodia, Resurse Creștine și alte site-uri cu versuri sau poezii. Verifică întotdeauna
+        preview-ul. Pentru pagini protejate sau text disponibil doar în imagini, folosește importul din text.
       </p>
       {error ? (
         <p className="error" role="alert">
@@ -260,6 +286,17 @@ export function ImportLinkWizard({ collections }: { collections: Collection[] })
                 </p>
               ) : null}
             </fieldset>
+            {collections
+              .filter((c) => selected.includes(c.id) && isChoirCollection(c))
+              .map((c) => (
+                <NotebookField
+                  key={c.id}
+                  collection={c}
+                  value={books[c.id] || ""}
+                  onChange={(v) => setBooks((b) => ({ ...b, [c.id]: v }))}
+                  options={notebooks[c.id] || []}
+                />
+              ))}
             {selected.some((id) =>
               isYouthCollection(collections.find((collection) => collection.id === id)),
             ) ? (

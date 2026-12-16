@@ -7,6 +7,7 @@ const steps = ["Acest calculator", "Configurare Windows", "Ecrane", "Test proiec
 
 export function ProjectionSetupWizard() {
   const [step, setStep] = useState(0);
+  const [origin, setOrigin] = useState("");
   const [permission, setPermission] = useState("Neverificat");
   const [browser, setBrowser] = useState("");
   const [screens, setScreens] = useState<ScreenChoice[]>([]);
@@ -19,6 +20,7 @@ export function ProjectionSetupWizard() {
   async function inspectPermission() {
     setError("");
     setBusy(true);
+    setOrigin(window.location.origin);
     const ua = navigator.userAgent;
     setBrowser(
       /Windows/.test(ua) && /Chrome\//.test(ua) && !/Edg\//.test(ua)
@@ -118,7 +120,12 @@ export function ProjectionSetupWizard() {
             >
               Verifică acest browser
             </button>
-            {browser ? <p>{browser}</p> : null}
+            {browser ? (
+              <p>
+                {browser}
+                {origin ? ` Adresa verificată: ${origin}. Permisiunea este pentru acest profil Chrome.` : ""}
+              </p>
+            ) : null}
             <p>
               Fullscreen automat: <strong>{permission}</strong>
             </p>

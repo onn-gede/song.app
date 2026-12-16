@@ -1,3 +1,8 @@
+import { ProjectionPermissionStatus } from "@/components/ProjectionPermissionStatus";
+import { ImportLinkWizard } from "@/components/ImportLinkWizard";
+import { ProgramLayoutFixture } from "./ProgramLayoutFixture";
+import { CollectionImportFields } from "@/components/CollectionImportFields";
+import { SongSourceEditor } from "@/components/SongSourceEditor";
 import { RecentUsageIcon } from "@/components/RecentUsageIcon";
 import { ProjectionSetupWizard } from "@/components/ProjectionSetupWizard";
 import { NativityNote, FestiveBrandMark } from "@/components/NativityDecor";
@@ -26,6 +31,36 @@ export default async function FixturePage({
   const text = decodeURIComponent(jar.get("songapp_test_text")?.value || "Primul vers\nAl doilea vers");
   const revision = jar.get("songapp_test_revision")?.value || "0";
   const query = await searchParams;
+  if (query.screen === "projection-permission") return <ProjectionPermissionStatus />;
+  if (query.screen === "link-reader") return <ImportLinkWizard collections={[]} />;
+  if (query.screen === "program-layout") return <ProgramLayoutFixture />;
+  if (query.screen === "public-program-layout") return <ProgramLayoutFixture publicOnly />;
+  if (query.screen === "import-fields")
+    return (
+      <main className="card">
+        <form>
+          <CollectionImportFields
+            collections={[
+              { id: ID, name: "Cor", short_code: "COR" },
+              { id: "22222222-2222-4222-8222-222222222222", name: "Cântări tineri", short_code: "TINERI" },
+            ]}
+            notebooks={{ [ID]: [1, 2, 7] }}
+          />
+          <button type="submit">Salvează test</button>
+        </form>
+      </main>
+    );
+  if (query.screen === "source-editor")
+    return (
+      <main className="card">
+        <SongSourceEditor
+          songId={ID}
+          source={{ id: ID, collection_id: ID, song_number: "1b", notebook_number: 2 }}
+          collections={[{ id: ID, name: "Cor", short_code: "COR" }]}
+          suggestions={{}}
+        />
+      </main>
+    );
   if (query.screen === "projection-setup")
     return (
       <main>
@@ -63,7 +98,7 @@ export default async function FixturePage({
   if (query.screen === "create-program") return <CreateMeetingModal />;
   if (query.screen === "guest-entry") return <GuestLibraryEntry />;
   if (query.screen === "launch")
-    return <PresentationLaunchButton href="/test-fixtures?screen=projection&sample=1" />;
+    return <PresentationLaunchButton href="/test-fixtures?screen=projection&sample=1" localOnTouch={false} />;
   if (query.screen === "pdf")
     return (
       <PresentationPdfViewer
@@ -106,8 +141,8 @@ export default async function FixturePage({
         controlChannel={query.channel}
       />
     );
-  return (
-    <main className="card">
+  const editor = (
+    <div className="card">
       <h1>Editor izolat</h1>
       <div data-song-presentation="/test-fixtures?screen=projection">
         <button type="button">Selectează cântarea test</button>
@@ -126,6 +161,11 @@ export default async function FixturePage({
           Salvează versurile
         </button>
       </LyricsSaveForm>
-    </main>
+    </div>
+  );
+  return query.screen === "workspace-editor" ? (
+    <WorkspaceShell sidebar={<p>SongApp test</p>}>{editor}</WorkspaceShell>
+  ) : (
+    <main>{editor}</main>
   );
 }

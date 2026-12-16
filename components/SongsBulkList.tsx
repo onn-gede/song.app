@@ -20,6 +20,7 @@ type SongRow = {
   song_sources?: Array<{
     source_id?: string;
     song_number?: string | null;
+    notebook_number?: number | null;
     source_title?: string | null;
     song_collections?: { id?: string; name?: string; short_code?: string | null } | null;
   }>;
@@ -160,7 +161,7 @@ export function SongsBulkList({
           const sourceColor = collections.find((c) => c.id === primary?.song_collections?.id);
           const sources = (song.song_sources || []).map(
             (s) =>
-              `${s.song_collections?.short_code || s.song_collections?.name || "Colecție"}${s.song_number ? ` · ${s.song_number}` : ""}`,
+              `${s.song_collections?.short_code || s.song_collections?.name || "Colecție"}${s.notebook_number ? ` · Caiet ${s.notebook_number}` : ""}${s.song_number ? ` · ${s.song_number}` : ""}`,
           );
           const cats = (song.song_categories || []).map((c) => c.categories?.name).filter(Boolean);
           const review = (song.song_files || []).some((f) => f.import_status === "needs_review");
@@ -307,7 +308,9 @@ export function SongsBulkList({
                       )
                       .map((s) => ({
                         id: s.source_id!,
-                        name: s.song_collections?.name || "Colecție",
+                        name:
+                          (s.song_collections?.name || "Colecție") +
+                          (s.notebook_number ? ` · Caiet ${s.notebook_number}` : ""),
                         number: s.song_number || null,
                         color: collections.find((c) => c.id === s.song_collections?.id)?.color,
                       }))}

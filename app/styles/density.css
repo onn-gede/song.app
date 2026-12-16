@@ -4628,10 +4628,11 @@ body {
 .import-section-list {
   display: grid;
   gap: 8px;
+  min-width: 0;
 }
 .import-section-card {
   display: grid;
-  grid-template-columns: 26px 24px minmax(0, 1fr) 32px;
+  grid-template-columns: 26px 24px minmax(0, 1fr);
   gap: 8px;
   align-items: start;
   padding: 10px;
@@ -4672,7 +4673,7 @@ body {
   min-width: 0;
 }
 .import-section-fields .form-two {
-  grid-template-columns: minmax(120px, 0.6fr) minmax(160px, 1fr);
+  grid-template-columns: minmax(0, 0.6fr) minmax(0, 1fr);
   gap: 8px;
 }
 .import-section-fields .label {
@@ -4691,12 +4692,20 @@ body {
   font-size: 14px;
 }
 .import-section-actions {
+  grid-column: 1 / -1;
+  justify-self: end;
   display: grid;
-  gap: 4px;
+  grid-template-columns: repeat(5, 36px);
+  gap: 5px;
+  max-width: 100%;
 }
-.import-section-actions .icon-btn {
-  width: 30px;
-  height: 30px;
+.import-section-editor .import-section-actions > .icon-btn {
+  width: 36px;
+  min-width: 36px;
+  height: 36px;
+  min-height: 36px;
+  padding: 4px;
+  margin: 0;
 }
 .import-youtube-direct {
   display: grid;
@@ -4714,11 +4723,6 @@ body {
     grid-template-columns: 24px 22px minmax(0, 1fr);
     padding: 8px;
     gap: 6px;
-  }
-  .import-section-actions {
-    grid-column: 3;
-    display: flex;
-    justify-content: flex-end;
   }
   .import-section-fields .form-two {
     grid-template-columns: 1fr;

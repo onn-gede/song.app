@@ -43,6 +43,7 @@ export type ImportPreviewResult = {
   items: ImportPreviewItem[];
   duplicateCount: number;
   metadata: {
+    notebookNumber?: number | null;
     defaultKey: string | null;
     bpm: number | null;
     structure: string | null;

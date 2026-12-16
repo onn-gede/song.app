@@ -1,0 +1,84 @@
+@media print {
+  .meeting-print-document.compact-print-program {
+    font-size: 10.5pt !important;
+    line-height: 1.25 !important;
+    color: #111 !important;
+  }
+  .meeting-print-document.compact-print-program header {
+    padding-bottom: 5pt !important;
+    margin-bottom: 7pt !important;
+    border-bottom: 0.6pt solid #777 !important;
+  }
+  .meeting-print-document.compact-print-program .print-eyebrow {
+    display: none;
+  }
+  .meeting-print-document.compact-print-program h1 {
+    font-size: 16pt !important;
+    margin: 0 0 5pt !important;
+    color: #111 !important;
+  }
+  .meeting-print-document.compact-print-program .print-program-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3pt 14pt;
+  }
+  .meeting-print-document.compact-print-program .print-program-meta p {
+    display: flex;
+    gap: 4pt;
+    align-items: baseline;
+    margin: 0;
+  }
+  .meeting-print-document.compact-print-program .print-program-meta span,
+  .meeting-print-document.compact-print-program .print-program-meta strong {
+    font-size: 8.5pt;
+    line-height: 1.2;
+    letter-spacing: 0;
+    text-transform: none;
+    color: #333;
+  }
+  .meeting-print-document.compact-print-program h2 {
+    margin: 8pt 0 4pt !important;
+    padding: 0 0 2pt;
+    font-size: 10pt !important;
+    color: #333 !important;
+  }
+  .meeting-print-document.compact-print-program .print-program-list {
+    list-style: none;
+    margin: 0;
+    padding: 0 !important;
+    counter-reset: none;
+  }
+  .meeting-print-document.compact-print-program .print-program-list > li {
+    display: grid;
+    grid-template-columns: 2em 3.2em minmax(0, 1fr);
+    gap: 7pt;
+    align-items: baseline;
+    min-height: 0;
+    padding: 3pt 0 !important;
+    margin: 0;
+    border: 0 !important;
+    border-bottom: 0.3pt solid #e4e4e4 !important;
+    border-radius: 0;
+    background: transparent !important;
+    color: #111 !important;
+    break-inside: avoid;
+    counter-increment: none;
+  }
+  .meeting-print-document.compact-print-program .print-program-list > li::before {
+    display: none !important;
+    content: none !important;
+  }
+  .meeting-print-document.compact-print-program .print-program-list > .print-moment {
+    grid-template-columns: minmax(0, 1fr);
+    font-style: italic;
+  }
+  .compact-print-program .print-item-title,
+  .compact-print-program .print-song-number {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .compact-print-program .print-item-position {
+    font-weight: 650;
+    text-align: right;
+  }
+}

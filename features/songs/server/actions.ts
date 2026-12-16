@@ -1013,11 +1013,12 @@ export async function assignSongCategoryAction(songId: string, categoryId: strin
 export async function editSongSourceAction(data: FormData) {
   const { supabase } = await requireProfile("editor");
   const song = readString(data, "song_id");
-  const { error } = await supabase.rpc("edit_song_source_v78", {
+  const { error } = await supabase.rpc("edit_song_source_notebook_v120", {
     p_song: song,
     p_source: readString(data, "source_id"),
     p_collection: readString(data, "collection_id"),
     p_number: readString(data, "song_number"),
+    p_notebook: readString(data, "notebook_number") ? Number(readString(data, "notebook_number")) : null,
   });
   if (error) throw new Error(error.message);
   revalidatePath("/songs");

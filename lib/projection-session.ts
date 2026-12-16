@@ -1,6 +1,7 @@
 "use client";
 import { useSyncExternalStore } from "react";
 export type ProjectionScreen = { left: number; top: number; width: number; height: number };
+export type ProjectionLayout = { width: number; height: number; fontSize: number };
 export type ProjectionSession = {
   channel: string;
   href: string;
@@ -11,6 +12,8 @@ export type ProjectionSession = {
   error: string;
   ready: boolean;
   fullscreen?: boolean;
+  previewText?: string;
+  previewLayout?: ProjectionLayout;
 };
 let state: ProjectionSession | null = null;
 let popup: Window | null = null;
@@ -31,8 +34,10 @@ function update(value: ProjectionSession | null) {
   if (JSON.stringify(state) === JSON.stringify(value)) return;
   state = value;
   try {
-    if (value) sessionStorage.setItem(STORAGE_KEY, JSON.stringify(value));
-    else sessionStorage.removeItem(STORAGE_KEY);
+    if (value) {
+      const { previewText: _, previewLayout: __, ...metadata } = value;
+      sessionStorage.setItem(STORAGE_KEY, JSON.stringify(metadata));
+    } else sessionStorage.removeItem(STORAGE_KEY);
   } catch {}
   for (const listener of listeners) listener();
 }
@@ -146,6 +151,8 @@ function receive(value: unknown) {
       total: Math.max(0, Number(message.total) || 0),
       title: typeof message.title === "string" ? message.title : state.title,
       flash: message.flash === true,
+      previewText: typeof message.previewText === "string" ? message.previewText.slice(0, 100000) : "",
+      previewLayout: validLayout(message.previewLayout),
       ready: true,
       fullscreen: message.fullscreen === true,
       error: message.fullscreen === true ? "" : state.error,
@@ -153,8 +160,7 @@ function receive(value: unknown) {
   if (message.type === "fullscreen-error")
     update({
       ...state,
-      error:
-        "Chrome a refuzat fullscreen automat. Deschide asistentul de configurare pentru acest PC, apoi repornește complet Chrome și reia proiecția.",
+      error: fullscreenFailureMessage(message.reason),
     });
 }
 export function listenForProjection() {
@@ -167,4 +173,26 @@ export function listenForProjection() {
   };
   window.addEventListener("message", handler);
   return () => window.removeEventListener("message", handler);
+}
+
+function validLayout(value: unknown): ProjectionLayout | undefined {
+  if (!value || typeof value !== "object") return;
+  const v = value as ProjectionLayout;
+  if ([v.width, v.height, v.fontSize].every((n) => Number.isFinite(n) && n > 0 && n <= 20000))
+    return { width: v.width, height: v.height, fontSize: v.fontSize };
+}
+
+function fullscreenFailureMessage(reason: unknown) {
+  const messages: Record<string, string> = {
+    permission:
+      "Chrome a refuzat fullscreen automat pentru această adresă și acest profil. Verifică asistentul Configurare proiecție, apoi repornește complet Chrome. Instalarea conectorului FreeShow nu acordă această permisiune.",
+    focus: "Fereastra proiectată nu este activă. Activeaz-o, apoi reîncearcă Ecran complet din comenzi.",
+    screen:
+      "Fullscreen nu a fost confirmat pe ecranul ales. Verifică permisiunea de administrare a ecranelor și că ecranul este conectat, apoi reia proiecția.",
+    unsupported: "Acest browser nu oferă API-ul fullscreen. Folosește Chrome pe PC-ul de proiecție.",
+  };
+  return (
+    messages[String(reason)] ||
+    "Fullscreen nu a fost confirmat. Verifică permisiunea pentru adresa curentă și profilul Chrome, apoi reia testul din Configurare proiecție."
+  );
 }

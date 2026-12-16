@@ -93,7 +93,7 @@ export function ProgramCard({
 
   return (
     <div
-      className={`program-item-v10 ${changed ? "recent-program-change" : ""} ${!item.song_id ? "program-item-moment" : ""} ${item.is_backup ? "program-item-backup" : ""} ${recentLabel ? "program-item-warning" : ""} ${isDragging ? "is-dragging" : ""} ${isDropTarget ? "is-drop-target" : ""}`}
+      className={`program-item-v10 program-card-layout ${canManage ? "is-manageable" : ""} ${changed ? "recent-program-change" : ""} ${!item.song_id ? "program-item-moment" : ""} ${item.is_backup ? "program-item-backup" : ""} ${recentLabel ? "program-item-warning" : ""} ${isDragging ? "is-dragging" : ""} ${isDropTarget ? "is-drop-target" : ""}`}
       data-item-id={item.id}
       data-song-presentation={presentationHref || undefined}
       data-source-color={song ? source?.color || "unassigned" : undefined}
@@ -128,7 +128,6 @@ export function ProgramCard({
               {song ? (
                 <ProgramSongTags
                   metadata={metadata}
-                  onEditStructure={canManage && !publicSlug ? () => setInfoEditing(true) : undefined}
                   commonControl={
                     song && canManage && !publicSlug ? (
                       <button
@@ -426,7 +425,8 @@ export function ProgramCard({
                     >
                       {item.sources.map((s) => (
                         <option key={s.source_id} value={s.source_id}>
-                          {s.name} · nr. {s.number || "—"}
+                          {s.name}
+                          {s.notebook_number ? ` · Caiet ${s.notebook_number}` : ""} · nr. {s.number || "—"}
                         </option>
                       ))}
                     </select>

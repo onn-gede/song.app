@@ -58,6 +58,216 @@ test("migrations, RLS, library pagination, duplicate and durable queue", async (
       insert into public.songs(title,lyrics_text) select 'Song '||lpad(i::text,5,'0'),'Prima linie de versuri' from generate_series(1,5205) i;
     `);
     await t.test(
+      "v120 choir notebooks scope numbering, reject duplicates atomically and preserve program references",
+      async () => {
+        await db.exec("begin");
+        try {
+          await asUser(ADMIN);
+          const cor = await scalar(
+            "insert into song_collections(name,short_code,source_type) values('Cor','COR_V120','manual') returning id",
+          );
+          const other = await scalar(
+            "insert into song_collections(name,short_code,source_type) values('Altă colecție','OTHER_V120','manual') returning id",
+          );
+          const data = (book: number | null, number: string | null = "1") => ({
+            p_collection_id: cor,
+            p_title: "V120 Cântare de Cor",
+            p_song_number: number,
+            p_lyrics_text: "Prima linie de test\nA doua linie de test",
+            p_sections: [
+              {
+                section_type: "verse",
+                section_label: "Strofa 1",
+                position: 1,
+                content: "Prima linie de test\nA doua linie de test",
+              },
+            ],
+            p_file_name: "test.txt",
+            p_file_type: "txt",
+            p_parser_notes: "Test",
+            notebook_number: book,
+          });
+          const first = await scalar("select import_song_notebook_v120($1::jsonb)", [
+            JSON.stringify(data(1)),
+          ]);
+          const second = await scalar("select import_song_notebook_v120($1::jsonb)", [
+            JSON.stringify(data(2)),
+          ]);
+          assert.notEqual(first, second);
+          const source = await scalar("select id from song_sources where song_id=$1", [first]);
+          const meeting = await scalar(
+            "insert into meetings(title,meeting_date,created_by) values('Program istoric V120','2026-01-01',$1) returning id",
+            [ADMIN],
+          );
+          await db.query(
+            "insert into meeting_items(meeting_id,position,song_id,selected_source_id,selected_key) values($1,1,$2,$3,'G')",
+            [meeting, first, source],
+          );
+          const before = (
+            await db.query(
+              "select id,meeting_id,song_id,selected_source_id,position,selected_key from meeting_items where meeting_id=$1",
+              [meeting],
+            )
+          ).rows;
+          const count = await scalar("select count(*)::int from songs");
+          await db.exec("savepoint duplicate");
+          await assert.rejects(
+            () => scalar("select import_song_notebook_v120($1::jsonb)", [JSON.stringify(data(1, "001"))]),
+            /deja folosit/,
+          );
+          await db.exec("rollback to savepoint duplicate");
+          assert.equal(await scalar("select count(*)::int from songs"), count);
+          const automatic = await scalar("select import_song_notebook_v120($1::jsonb)", [
+            JSON.stringify(data(2, null)),
+          ]);
+          assert.equal(
+            await scalar("select song_number from song_sources where song_id=$1", [automatic]),
+            "2",
+          );
+          await db.exec("savepoint missing_book");
+          await assert.rejects(
+            () => scalar("select import_song_notebook_v120($1::jsonb)", [JSON.stringify(data(null))]),
+            /caietul/,
+          );
+          await db.exec("rollback to savepoint missing_book");
+          await db.exec("savepoint wrong_collection");
+          await assert.rejects(
+            () =>
+              scalar("select import_song_notebook_v120($1::jsonb)", [
+                JSON.stringify({ ...data(1), p_collection_id: other }),
+              ]),
+            /doar pentru Cor/,
+          );
+          await db.exec("rollback to savepoint wrong_collection");
+          // Moving a membership never changes its identity or historical program placement.
+          await db.query("select edit_song_source_notebook_v120($1,$2,$3,$4,$5)", [
+            first,
+            source,
+            cor,
+            "1",
+            3,
+          ]);
+          const after = (
+            await db.query(
+              "select id,meeting_id,song_id,selected_source_id,position,selected_key from meeting_items where meeting_id=$1",
+              [meeting],
+            )
+          ).rows;
+          assert.deepEqual(after, before);
+          assert.equal(await scalar("select notebook_number from song_sources where id=$1", [source]), 3);
+          await scalar(
+            "select overwrite_song_with_sections_notebook_v120($1,$2,'V120 Cântare de Cor','1','Versuri corectate în caietul trei',$3::jsonb,'test.txt','txt','Corectare',null,null,null,null,null,3)",
+            [
+              first,
+              cor,
+              JSON.stringify([
+                { section_type: "verse", position: 1, content: "Versuri corectate în caietul trei" },
+              ]),
+            ],
+          );
+          assert.equal(
+            await scalar("select lyrics_text from songs where id=$1", [second]),
+            data(2).p_lyrics_text,
+          );
+          assert.deepEqual(
+            (
+              await db.query(
+                "select id,meeting_id,song_id,selected_source_id,position,selected_key from meeting_items where meeting_id=$1",
+                [meeting],
+              )
+            ).rows,
+            before,
+          );
+          await db.exec("savepoint wrong_book_overwrite");
+          await assert.rejects(
+            () =>
+              scalar(
+                "select overwrite_song_with_sections_notebook_v120($1,$2,'V120 Cântare de Cor','1','Nu trebuie salvate versurile',$3::jsonb,'test.txt','txt','Test',null,null,null,null,null,2)",
+                [
+                  first,
+                  cor,
+                  JSON.stringify([
+                    { section_type: "verse", position: 1, content: "Nu trebuie salvate versurile" },
+                  ]),
+                ],
+              ),
+            /caietul ales/,
+          );
+          await db.exec("rollback to savepoint wrong_book_overwrite");
+          const library = await scalar("select list_song_library_v46($1)", [cor]);
+          assert.equal(library.songs.find((s: any) => s.id === first).song_sources[0].notebook_number, 3);
+          assert.equal((await scalar("select song_sources_v52($1)", [first]))[0].notebook_number, 3);
+          const options = await scalar("select notebook_options_v120()");
+          assert.deepEqual(options[cor], [2, 3]);
+          // Re-importing the same public link in a different notebook links the existing song.
+          const linkUrl = "https://example.org/song-v120";
+          const key = await scalar("select 'web:'||encode(sha256(convert_to($1,'UTF8')),'hex')", [linkUrl]);
+          const link = {
+            p_source_key: key,
+            p_url: linkUrl,
+            p_title: "V120 Link",
+            p_lyrics: "Versuri suficiente pentru linkul de test",
+            p_sections: [
+              { section_type: "verse", position: 1, content: "Versuri suficiente pentru linkul de test" },
+            ],
+            p_collection_ids: [cor],
+            p_song_number: "20",
+          };
+          const linked = await scalar("select import_link_notebooks_v120($1::jsonb,$2::jsonb)", [
+            JSON.stringify(link),
+            JSON.stringify({ [cor]: 1 }),
+          ]);
+          const relinked = await scalar("select import_link_notebooks_v120($1::jsonb,$2::jsonb)", [
+            JSON.stringify(link),
+            JSON.stringify({ [cor]: 2 }),
+          ]);
+          assert.equal(linked.songId, relinked.songId);
+          assert.equal(
+            await scalar("select count(*)::int from song_sources where song_id=$1", [linked.songId]),
+            2,
+          );
+          await scalar("select import_link_notebooks_v120($1::jsonb,$2::jsonb)", [
+            JSON.stringify(link),
+            JSON.stringify({ [cor]: 2 }),
+          ]);
+          assert.equal(
+            await scalar("select count(*)::int from song_sources where song_id=$1", [linked.songId]),
+            2,
+          );
+          // PPT registration keeps identical numbers in two notebooks as distinct memberships/files.
+          const sha = "a".repeat(64);
+          const ppt1 = await scalar(
+            "select register_presentation_notebook_v120($1,'30','V120 PPT','030 V120 PPT.pptx',$2,null,null,1)",
+            [cor, sha],
+          );
+          const ppt2 = await scalar(
+            "select register_presentation_notebook_v120($1,'30','V120 PPT','030 V120 PPT.pptx',$2,null,null,2)",
+            [cor, sha],
+          );
+          assert.notEqual(ppt1.songId, ppt2.songId);
+          assert.equal(
+            await scalar(
+              "select count(*)::int from song_files where collection_id=$1 and source_number_v58='030'",
+              [cor],
+            ),
+            2,
+          );
+          // Anonymous visitors may read notebook labels, never invoke import or edit.
+          await asUser("", "anon");
+          const guest = await scalar("select guest_song_v115($1)", [first]);
+          assert.equal(guest.sources[0].notebook_number, 3);
+          await db.exec("savepoint anon_import");
+          await assert.rejects(
+            () => scalar("select import_song_notebook_v120($1::jsonb)", [JSON.stringify(data(8))]),
+            /permission denied/,
+          );
+          await db.exec("rollback to savepoint anon_import");
+        } finally {
+          await db.exec("reset role; rollback");
+        }
+      },
+    );
+    await t.test(
       "v115 guest library is read-only, scoped to active collections, searchable and contains no internal metadata",
       async () => {
         await db.exec("begin");

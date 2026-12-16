@@ -1,0 +1,131 @@
+/* One grid owns the handle, content and action areas, including shared/public programs. */
+@media screen {
+  :is(.workspace-v44, .public-v48) .meeting-v48 .program-item-v10.program-card-layout,
+  .public-v48 .program-item-v10.program-card-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "main";
+    align-items: start;
+    gap: 8px;
+    padding: 10px;
+    min-width: 0;
+    box-sizing: border-box;
+  }
+  :is(.workspace-v44, .public-v48) .meeting-v48 .program-card-layout.is-manageable {
+    grid-template-columns: 28px minmax(0, 1fr) 100px;
+    grid-template-areas: "handle main actions";
+  }
+  :is(.workspace-v44, .public-v48) .meeting-v48 .program-card-layout > .program-main,
+  .public-v48 .program-card-layout > .program-main {
+    grid-area: main;
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+  :is(.workspace-v44, .public-v48) .meeting-v48 .program-card-layout > .program-handle {
+    grid-area: handle;
+    position: static;
+    display: flex;
+    width: 28px;
+    min-width: 0;
+    height: 36px;
+    padding: 0;
+    margin: 0;
+    align-self: start;
+    box-sizing: border-box;
+  }
+  :is(.workspace-v44, .public-v48) .meeting-v48 .program-card-layout .program-title-line-v10,
+  .public-v48 .program-card-layout .program-title-line-v10 {
+    align-items: flex-start;
+    min-width: 0;
+    gap: 7px;
+  }
+  :is(.workspace-v44, .public-v48) .meeting-v48 .program-card-layout .program-title-wrap,
+  .public-v48 .program-card-layout .program-title-wrap {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    flex: 1;
+    min-width: 0;
+    max-width: 100%;
+  }
+  :is(.workspace-v44, .public-v48) .meeting-v48 .program-card-layout .program-title-wrap > .badges,
+  .public-v48 .program-card-layout .program-title-wrap > .badges {
+    min-width: 0;
+    max-width: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    position: static;
+  }
+  :is(.workspace-v44, .public-v48) .meeting-v48 .program-card-layout > .program-actions-v10 {
+    grid-area: actions;
+    display: grid;
+    grid-template-columns: repeat(3, 30px);
+    grid-auto-rows: 30px;
+    gap: 5px;
+    width: 100px;
+    max-width: 100%;
+    min-width: 0;
+    margin: 0;
+    align-self: start;
+    opacity: 1;
+    position: static;
+  }
+  :is(.workspace-v44, .public-v48) .meeting-v48 .program-card-layout .program-actions-v10 > .mini-action-grid,
+  :is(.workspace-v44, .public-v48) .meeting-v48 .program-card-layout .program-actions-v10 > form {
+    display: contents;
+  }
+  :is(.workspace-v44, .public-v48) .meeting-v48 .program-card-layout .program-actions-v10 button {
+    width: 30px;
+    min-width: 30px;
+    height: 30px;
+    min-height: 30px;
+    padding: 3px;
+    margin: 0;
+    background: #fff;
+    color: #365445;
+    border: 1px solid #d8e2d7;
+  }
+  :is(.workspace-v44, .public-v48)
+    .meeting-v48
+    .program-card-layout.program-item-moment
+    .program-title-line-v10 {
+    padding: 0;
+    margin: 0;
+  }
+  :is(.workspace-v44, .public-v48)
+    .meeting-v48
+    .program-card-layout.program-item-moment
+    .program-moment-observations,
+  .public-v48 .program-card-layout.program-item-moment .program-moment-observations {
+    margin: 6px 0 0;
+    padding: 0;
+    white-space: pre-wrap;
+  }
+  :is(.workspace-v44, .public-v48) .meeting-v48 .program-card-layout .program-info-inline,
+  :is(.workspace-v44, .public-v48) .meeting-v48 .program-card-layout .badge {
+    max-width: 100%;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+  @media (max-width: 900px) {
+    :is(.workspace-v44, .public-v48) .meeting-v48 .program-card-layout.is-manageable {
+      grid-template-columns: 28px minmax(0, 1fr);
+      grid-template-areas: "handle main" "handle actions";
+    }
+    :is(.workspace-v44, .public-v48) .meeting-v48 .program-card-layout > .program-actions-v10 {
+      grid-template-columns: repeat(3, 36px);
+      grid-auto-rows: 36px;
+      width: 118px;
+      justify-self: end;
+    }
+    :is(.workspace-v44, .public-v48) .meeting-v48 .program-card-layout .program-actions-v10 button {
+      width: 36px;
+      min-width: 36px;
+      height: 36px;
+      min-height: 36px;
+      font-size: 15px;
+    }
+  }
+}

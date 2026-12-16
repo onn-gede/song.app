@@ -1,4 +1,6 @@
+import { LinkImportError, linkActionError } from "../lib/link-import/errors";
 import { test } from "node:test";
+import fs from "node:fs";
 import assert from "node:assert/strict";
 import {
   normalizeSongUrl,
@@ -212,4 +214,106 @@ test("public URL DNS validation rejects mixed records and private/mapped/reserve
     { address: "127.0.0.1", family: 4 },
   ];
   await assert.rejects(() => resolvePublicAddress("example.org", mixed as any), /nu este publică/);
+});
+
+test("Melodia supplied real DOM preserves six ordered sections without duplicated views or chord syllables", () => {
+  const result = parseSongPage(
+    fs.readFileSync("tests/fixtures/melodia-frumoasa-zi.html", "utf8"),
+    "https://melodia.ro/cantari/Frumoasa-zi-de-bucurii",
+  );
+  assert.equal(result.title, "Frumoasă zi de bucurii");
+  assert.equal(result.structure, "S1, R, S2, R, S3, R");
+  assert.equal(result.sections.length, 6);
+  assert.equal(result.sections[0].content.split("\n").length, 4);
+  assert.match(result.sections[0].content, /La noi iar a sosit/);
+  assert.doesNotMatch(result.lyricsText, /Em\/D|Em\/C|Cărți de cântări|Tonalitatea/);
+});
+test("Melodia www redirects use actual targets while preserving canonical import identity", async () => {
+  const seen: string[] = [];
+  const result = await readSongUrl("https://melodia.ro/cantari/Test", {
+    readPage: async (target) => {
+      seen.push(target);
+      if (target === "https://melodia.ro/cantari/Test")
+        return { status: 301, location: "https://www.melodia.ro/cantari/Test", contentType: "", html: "" };
+      return {
+        status: 200,
+        contentType: "text/html",
+        html: '<h1>Test</h1><div class="song-lyrics">Strofa 1<br>O linie de test suficient de lungă<br>A doua linie de test</div>',
+      };
+    },
+  });
+  assert.deepEqual(seen, ["https://melodia.ro/cantari/Test", "https://www.melodia.ro/cantari/Test"]);
+  assert.equal(result.sourceKey, normalizeSongUrl("https://melodia.ro/cantari/Test").sourceKey);
+});
+test("unlabelled public poetry retains line and stanza boundaries without article controls", () => {
+  const p = parseSongPage(
+    "<h1>Poezie test</h1><article><header>Distribuie</header><p>Prima linie de poezie<br>A doua linie de poezie</p><p>Altă linie din strofă<br>Încheiere de poezie</p><footer>Comentarii</footer></article>",
+    "https://example.org/poezie",
+  );
+  assert.equal(p.sections.length, 2);
+  assert.equal(p.sections[0].content, "Prima linie de poezie\nA doua linie de poezie");
+  assert.doesNotMatch(p.lyricsText, /Distribuie|Comentarii/);
+  const source = normalizeSongUrl("https://www.resursecrestine.ro/poezii/123456/poezie-test");
+  assert.match(source.sourceKey, /^web:/);
+});
+test("generic section types distinguish prechorus and data-chord lyric words", () => {
+  const p = parseSongPage(
+    '<h1>Structură</h1><div class="lyrics-container"><div data-section-type="verse">Prima linie a cântării<br>A doua linie a cântării</div><div data-section-type="prechorus"><span data-chord="G">Am nevoie de Tine</span><br>În fiecare zi</div><div data-section-type="chorus">Refren suficient de lung<br>Cu încă o linie</div></div>',
+    "https://example.org/song",
+  );
+  assert.deepEqual(
+    p.sections.map((s) => s.section_type),
+    ["verse", "prechorus", "chorus"],
+  );
+  assert.match(p.lyricsText, /Am nevoie de Tine/);
+});
+
+test("generic structured song containers retain chorus types and omit the DOM title", () => {
+  const page = parseSongPage(
+    `<h1>Un cântec de test</h1><div class="song-lyrics"><div class="verse"><h3>Strofa 1</h3>Primul vers cântat<br>Al doilea vers cântat</div><div class="chorus"><h3>Refren</h3>Un refren cântat<br>Împreună îl cântăm</div></div>`,
+    "https://example.org/song",
+  );
+  assert.deepEqual(
+    page.sections.map((s) => s.section_type),
+    ["verse", "chorus"],
+  );
+  assert.ok(!page.lyricsText.includes("Strofa 1"));
+  assert.ok(!page.lyricsText.includes("Un cântec de test"));
+  const article = parseSongPage(
+    `<article><h1>Un cântec de test</h1><p>Strofa 1<br>Primul vers cântat<br>Al doilea vers cântat</p><p>Refren<br>Un refren cântat<br>Împreună îl cântăm</p></article>`,
+    "https://example.org/song",
+  );
+  assert.ok(!article.lyricsText.includes("Un cântec de test"));
+});
+
+test("expected import failures are serializable while unexpected server details stay private", () => {
+  const source = new LinkImportError("Sursa nu permite citirea momentan.");
+  const result = JSON.parse(JSON.stringify({ ok: false, error: linkActionError(source, "Reîncearcă.") }));
+  assert.equal(result.error, source.message);
+  assert.equal(
+    linkActionError(new Error("postgres://private-token@internal/database"), "Reîncearcă."),
+    "Reîncearcă.",
+  );
+  assert.equal(
+    linkActionError(new Error("Trebuie să te autentifici."), "Reîncearcă."),
+    "Trebuie să te autentifici.",
+  );
+});
+
+test("link reading distinguishes DNS and timeout failures without exposing low-level server details", async () => {
+  for (const [code, expected] of [
+    ["EAI_AGAIN", /Adresa site-ului/],
+    ["ETIMEDOUT", /nu a răspuns/],
+    ["CERT_HAS_EXPIRED", /Certificatul/],
+  ] as const) {
+    await assert.rejects(
+      () =>
+        readSongUrl("https://example.org/song", {
+          readPage: async () => {
+            throw Object.assign(new Error("internal network diagnostic"), { code });
+          },
+        }),
+      expected,
+    );
+  }
 });

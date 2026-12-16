@@ -6,6 +6,7 @@ export type CollectionSource = {
   short_code?: string | null;
   color: string;
   number: string | null;
+  notebook_number?: number | null;
   opacity?: number;
   is_active?: boolean;
 };

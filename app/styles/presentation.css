@@ -438,3 +438,95 @@ body:has(.pdf-projection-output) .connection-status {
   font-size: 13px;
   font-weight: 700;
 }
+
+.projection-controller.projection-controller-v115:has(.projection-preview) {
+  display: grid;
+  grid-template-columns: minmax(180px, 280px) minmax(0, 1fr);
+  gap: 12px;
+  max-height: 65dvh;
+  overflow: auto;
+}
+.projection-controller-body {
+  min-width: 0;
+  display: grid;
+  gap: 8px;
+}
+.projection-preview {
+  margin: 0;
+  min-width: 0;
+  background: #000;
+  color: #fff;
+  padding: 10px;
+  border-radius: 6px;
+}
+.projection-preview-stage {
+  aspect-ratio: 16 / 9;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+}
+.projection-preview-text {
+  width: 100%;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  text-align: center;
+  font-family: Arial, sans-serif;
+  font-weight: 700;
+  line-height: 1.14;
+  color: #fff;
+}
+@media (max-width: 650px) {
+  .projection-controller.projection-controller-v115:has(.projection-preview) {
+    grid-template-columns: minmax(0, 1fr);
+    max-height: 60dvh;
+  }
+  .projection-preview {
+    width: min(230px, 100%);
+    box-sizing: border-box;
+    justify-self: center;
+  }
+}
+.projection-preview-stage {
+  position: relative;
+  overflow: hidden;
+}
+.projection-preview-canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: top left;
+  display: grid;
+  place-items: center;
+}
+.projection-preview-count {
+  display: block;
+  text-align: right;
+  color: #fff;
+  padding-top: 5px;
+  font-size: 13px;
+}
+.projection-permission-status {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 12px;
+  color: #f2b1ab;
+  font-size: 12px;
+  text-decoration: none;
+}
+.projection-permission-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #c34842;
+  flex-shrink: 0;
+}
+.projection-permission-status.is-ready {
+  color: #bfe4cb;
+}
+.projection-permission-status.is-ready .projection-permission-dot {
+  background: #51b97a;
+}
+.projection-permission-status.is-unknown .projection-permission-dot {
+  background: #9ca3af;
+}

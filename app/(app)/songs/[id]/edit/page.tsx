@@ -29,13 +29,13 @@ export default async function SongEditPage({ params, searchParams }: PageProps) 
       supabase.from("song_categories").select("category_id").eq("song_id", id),
       supabase
         .from("song_sources")
-        .select("id,collection_id,song_number,source_title,song_collections(name,short_code)")
+        .select("id,collection_id,song_number,notebook_number,source_title,song_collections(name,short_code)")
         .eq("song_id", id),
     ]);
 
   if (!song) notFound();
   const [{ data: collections }, { data: nextNumbers }] = await Promise.all([
-    supabase.from("song_collections").select("id,name").eq("is_active", true).order("name"),
+    supabase.from("song_collections").select("id,name,short_code").eq("is_active", true).order("name"),
     supabase.rpc("next_song_numbers_v80"),
   ]);
   const numberSuggestions = Object.fromEntries(
@@ -59,6 +59,7 @@ export default async function SongEditPage({ params, searchParams }: PageProps) 
             {(sources || []).map((source: any, index: number) => (
               <span className="badge" key={index}>
                 {source.song_collections?.short_code || source.song_collections?.name || "Sursă"}
+                {source.notebook_number ? ` · Caiet ${source.notebook_number}` : ""}
                 {source.song_number ? ` nr. ${source.song_number}` : ""}
               </span>
             ))}

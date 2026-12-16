@@ -273,3 +273,9 @@ fs.writeFileSync(
     "\n" +
     read("20261206180824_v115_guest_library.sql"),
 );
+
+fs.writeFileSync(
+  "supabase/updates/UPDATE-V120.sql",
+  "-- Actualizare SongApp existent. Pastreaza ID-urile, programele si istoricul.\n" +
+    read("20261216190000_v120_import_notebooks.sql"),
+);

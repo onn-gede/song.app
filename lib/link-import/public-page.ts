@@ -1,3 +1,4 @@
+import { LinkImportError } from "./errors";
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
 import { request as httpsRequest } from "node:https";
@@ -35,7 +36,7 @@ export function validatePublicUrl(value: string) {
   try {
     url = new URL(value.trim());
   } catch {
-    throw new Error("Introdu un link complet HTTP sau HTTPS.");
+    throw new LinkImportError("Introdu un link complet HTTP sau HTTPS.");
   }
   const host = url.hostname.replace(/^\[|\]$/g, "");
   if (
@@ -49,7 +50,7 @@ export function validatePublicUrl(value: string) {
     /\.(local|localhost|internal|lan|home)$/i.test(host) ||
     (isIP(host) && !isPublicAddress(host))
   )
-    throw new Error("Folosește adresa publică a unei pagini de cântare.");
+    throw new LinkImportError("Folosește adresa publică a unei pagini de cântare.");
   return url;
 }
 export async function resolvePublicAddress(hostname: string, resolver = lookup) {
@@ -58,7 +59,7 @@ export async function resolvePublicAddress(hostname: string, resolver = lookup) 
     ? [{ address: host, family: isIP(host) }]
     : await resolver(host, { all: true, verbatim: true });
   if (!addresses.length || addresses.some((item) => !isPublicAddress(item.address)))
-    throw new Error("Adresa sursei nu este publică.");
+    throw new LinkImportError("Adresa sursei nu este publică.");
   return addresses.find((item) => item.family === 4) || addresses[0];
 }
 export type PublicPage = { status: number; location?: string; contentType: string; html: string };
@@ -78,9 +79,10 @@ export async function fetchPublicPage(value: string): Promise<PublicPage> {
         }) as any,
         signal: AbortSignal.timeout(15000),
         headers: {
-          accept: "text/html,application/xhtml+xml",
+          accept: "text/html,application/xhtml+xml,text/plain;q=0.9",
+          "accept-language": "ro,en;q=0.8",
           "accept-encoding": "identity",
-          "user-agent": "SongApp BCBgiroc/0.5 link-preview",
+          "user-agent": "SongApp BCBgiroc/0.49 link-preview",
         },
       },
       (res) => {
@@ -96,7 +98,7 @@ export async function fetchPublicPage(value: string): Promise<PublicPage> {
           resolve({ status, contentType, html: "" });
           return;
         }
-        if (!/text\/html|application\/xhtml\+xml/i.test(contentType)) {
+        if (!/text\/html|application\/xhtml\+xml|text\/plain/i.test(contentType)) {
           res.resume();
           resolve({ status, contentType, html: "" });
           return;
@@ -107,7 +109,7 @@ export async function fetchPublicPage(value: string): Promise<PublicPage> {
           bytes += chunk.length;
           if (bytes > 2 * 1024 * 1024) {
             res.destroy();
-            reject(new Error("Pagina este prea mare pentru preview."));
+            reject(new LinkImportError("Pagina este prea mare pentru preview."));
           } else chunks.push(chunk);
         });
         res.on("error", reject);
@@ -119,9 +121,16 @@ export async function fetchPublicPage(value: string): Promise<PublicPage> {
             if (encoding === "gzip") body = gunzipSync(body, options);
             else if (encoding === "br") body = brotliDecompressSync(body, options);
             else if (encoding === "deflate") body = inflateSync(body, options);
-            resolve({ status, contentType, html: body.toString("utf8") });
+            const charset =
+              contentType.match(/charset\s*=\s*["']?([\w-]+)/i)?.[1] ||
+              body
+                .subarray(0, 2048)
+                .toString("ascii")
+                .match(/charset\s*=\s*["']?([\w-]+)/i)?.[1] ||
+              "utf-8";
+            resolve({ status, contentType, html: new TextDecoder(charset).decode(body) });
           } catch {
-            reject(new Error("Pagina nu poate fi decodată."));
+            reject(new LinkImportError("Pagina nu poate fi decodată."));
           }
         });
       },

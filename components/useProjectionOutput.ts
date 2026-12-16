@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, type Dispatch, type SetStateAction, type RefObject } from "react";
-import { requestProjectionFullscreen } from "@/lib/projection-fullscreen";
+import { requestProjectionFullscreen, projectionFullscreenFailure } from "@/lib/projection-fullscreen";
+import type { ProjectionLayout } from "@/lib/projection-session";
 type Setter<T> = Dispatch<SetStateAction<T>>;
 export function useProjectionOutput({
   enabled,
@@ -9,6 +10,8 @@ export function useProjectionOutput({
   total,
   title,
   flash,
+  previewText = "",
+  previewLayout,
   setIndex,
   setFlash,
   setFontScale,
@@ -20,24 +23,27 @@ export function useProjectionOutput({
   total: number;
   title: string;
   flash: boolean;
+  previewText?: string;
+  previewLayout?: ProjectionLayout;
   setIndex: Setter<number>;
   setFlash: Setter<boolean>;
   setFontScale: Setter<number>;
   shell: RefObject<HTMLDivElement | null>;
 }) {
-  const current = useRef({ index, total, title, flash });
+  const current = useRef({ index, total, title, flash, previewText, previewLayout });
   useEffect(() => {
-    current.current = { index, total, title, flash };
-  }, [index, total, title, flash]);
+    current.current = { index, total, title, flash, previewText, previewLayout };
+  }, [index, total, title, flash, previewText, previewLayout]);
   const broadcast = useRef<BroadcastChannel | null>(null);
   const fullscreenStarted = useRef("");
   useEffect(() => {
     if (!enabled || !channel) return;
-    const publish = (type = "state") => {
+    const publish = (type = "state", reason = "") => {
       const message = {
         source: "songapp-projection",
         channel,
         type,
+        reason,
         fullscreen: !!document.fullscreenElement,
         ...current.current,
       };
@@ -64,7 +70,7 @@ export function useProjectionOutput({
       if (message.type === "fullscreen") {
         void requestProjectionFullscreen()
           .then(() => publish())
-          .catch(() => publish("fullscreen-error"));
+          .catch(async () => publish("fullscreen-error", await projectionFullscreenFailure()));
       }
     };
     try {
@@ -94,7 +100,7 @@ export function useProjectionOutput({
       fullscreenStarted.current = channel;
       void requestProjectionFullscreen()
         .then(() => publish())
-        .catch(() => publish("fullscreen-error"));
+        .catch(async () => publish("fullscreen-error", await projectionFullscreenFailure()));
     }
     const timer = setInterval(() => publish(), 2500);
     return () => {
@@ -117,10 +123,12 @@ export function useProjectionOutput({
       total,
       title,
       flash,
+      previewText,
+      previewLayout,
     };
     broadcast.current?.postMessage(message);
     try {
       window.opener?.postMessage(message, window.location.origin);
     } catch {}
-  }, [enabled, channel, index, total, title, flash]);
+  }, [enabled, channel, index, total, title, flash, previewText, previewLayout]);
 }

@@ -78,6 +78,21 @@ export function SongPresentation({
   );
   const signature = JSON.stringify(contents);
   const font = usePresentationFont(stage, contents);
+  const [previewSize, setPreviewSize] = useState({ width: 0, height: 0 });
+  useEffect(() => {
+    if (!projectionMode || !stage.current) return;
+    const el = stage.current;
+    const resize = () => setPreviewSize({ width: el.clientWidth, height: el.clientHeight });
+    const observer = new ResizeObserver(resize);
+    observer.observe(el);
+    resize();
+    return () => observer.disconnect();
+  }, [projectionMode]);
+  const previewLayout = useMemo(
+    () => ({ ...previewSize, fontSize: font ? Math.max(1, Math.floor((font * fontScale) / 100)) : 24 }),
+    [previewSize, font, fontScale],
+  );
+
   const query = new URLSearchParams(params.toString());
   query.delete("projection");
   query.delete("channel");
@@ -103,6 +118,8 @@ export function SongPresentation({
     enabled: projectionMode,
     channel: controlChannel,
     index: currentIndex,
+    previewText: contents[currentIndex] || "",
+    previewLayout,
     total: prepared.length,
     title,
     flash,

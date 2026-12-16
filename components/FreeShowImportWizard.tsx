@@ -1,4 +1,5 @@
 "use client";
+import { CollectionImportFields } from "./CollectionImportFields";
 
 import { useRef, useState } from "react";
 import { importFreeShowAction } from "@/features/import/server/actions";
@@ -7,7 +8,13 @@ import { FREESHOW_FILE_LIMIT_BYTES, FREESHOW_FILE_LIMIT_MB } from "@/lib/upload-
 
 type Collection = { id: string; name: string; short_code?: string | null };
 
-export function FreeShowImportWizard({ collections }: { collections: Collection[] }) {
+export function FreeShowImportWizard({
+  collections,
+  notebooks = {},
+}: {
+  notebooks?: Record<string, number[]>;
+  collections: Collection[];
+}) {
   const input = useRef<HTMLInputElement>(null);
   const [raw, setRaw] = useState("");
   const [fileName, setFileName] = useState("");
@@ -83,29 +90,12 @@ export function FreeShowImportWizard({ collections }: { collections: Collection[
                 onChange={(event) => setTitle(event.target.value)}
               />
             </label>
-            <div className="form-two">
-              <label className="label">
-                Colecție existentă
-                <select className="select" name="collection_id" defaultValue="">
-                  <option value="">Fără selecție / colecția manuală</option>
-                  {collections.map((collection) => (
-                    <option key={collection.id} value={collection.id}>
-                      {collection.name}
-                      {collection.short_code ? ` (${collection.short_code})` : ""}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="label">
-                Număr în colecție
-                <input
-                  className="input"
-                  name="song_number"
-                  defaultValue={preview.songNumber || ""}
-                  placeholder="Automat sau completează manual"
-                />
-              </label>
-            </div>
+            <CollectionImportFields
+              collections={collections}
+              notebooks={notebooks}
+              initialNumber={preview.songNumber || ""}
+              allowNew={false}
+            />
             <details className="freeshow-section-preview">
               <summary>Vezi textele care vor fi importate</summary>
               <div className="freeshow-section-list">

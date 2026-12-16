@@ -1,3 +1,4 @@
+import { CollectionImportFields } from "@/components/CollectionImportFields";
 import { PresentationImportWizard } from "@/components/PresentationImportWizard";
 import Link from "next/link";
 import { requireProfile } from "@/lib/auth";
@@ -19,28 +20,6 @@ const sourceTypes = [
   ["docx", "DOCX transcris"],
   ["other", "Alt format"],
 ];
-
-function CollectionFields({ collections, idPrefix = "" }: { collections: any[] | null; idPrefix?: string }) {
-  return (
-    <div className="form-two">
-      <label className="label">
-        Colecție existentă
-        <select className="select" name="collection_id" defaultValue="">
-          <option value="">Alege colecția...</option>
-          {(collections || []).map((collection: any) => (
-            <option key={`${idPrefix}${collection.id}`} value={collection.id}>
-              {collection.name} ({collection.short_code})
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="label">
-        Sau colecție nouă
-        <input className="input" name="new_collection_name" placeholder="ex: Colinde 2026" />
-      </label>
-    </div>
-  );
-}
 
 function SongMetadataFields() {
   return (
@@ -73,6 +52,9 @@ export default async function ImportPage() {
   ]);
 
   if (error || categoriesError) throw new Error("Colecțiile și categoriile nu pot fi încărcate momentan.");
+  const { data: notebooks, error: notebookError } = await supabase.rpc("notebook_options_v120");
+  if (notebookError)
+    throw new Error("Rulează UPDATE-V120.sql în proiectul Supabase SongApp înainte de această versiune.");
   const youthCollectionIds = (collections || []).filter(isYouthCollection).map((collection) => collection.id);
 
   return (
@@ -94,7 +76,7 @@ export default async function ImportPage() {
       </div>
 
       <ImportWorkspace
-        link={<ImportLinkWizard collections={collections || []} />}
+        link={<ImportLinkWizard collections={collections || []} notebooks={notebooks || {}} />}
         files={
           <>
             <h2>Importă din fișiere</h2>
@@ -106,11 +88,11 @@ export default async function ImportPage() {
             <p className="muted">
               Încarcă unul sau mai multe fișiere, verifică preview-ul și confirmă importul.
             </p>
-            <FreeShowImportWizard collections={collections || []} />
-            <PresentationImportWizard collections={collections || []} />
+            <FreeShowImportWizard collections={collections || []} notebooks={notebooks || {}} />
+            <PresentationImportWizard collections={collections || []} notebooks={notebooks || {}} />
             <details className="import-format-help">
               <summary>Import cu extragerea versurilor (PPTX, PDF, TXT)</summary>
-              <ImportFilesWizard collections={collections || []} />
+              <ImportFilesWizard collections={collections || []} notebooks={notebooks || {}} />
             </details>
             <details className="import-format-help">
               <summary>Formate acceptate și recomandări</summary>
@@ -138,6 +120,7 @@ export default async function ImportPage() {
                 />
               </label>
 
+              <CollectionImportFields collections={collections || []} notebooks={notebooks || {}} />
               <LyricsPasteField />
 
               <ManualYouTubeSuggestion youthCollectionIds={youthCollectionIds} />
@@ -156,19 +139,9 @@ export default async function ImportPage() {
               </label>
 
               <details className="import-optional-fields">
-                <summary>Detalii opționale și colecție</summary>
+                <summary>Detalii opționale</summary>
                 <div className="form-grid">
-                  <CollectionFields collections={collections || []} idPrefix="manual-" />
-
                   <div className="form-two">
-                    <label className="label">
-                      Număr în colecție
-                      <input
-                        className="input"
-                        name="song_number"
-                        placeholder="Automat: următorul număr disponibil"
-                      />
-                    </label>
                     <label className="label">
                       Tip sursă
                       <select className="select" name="source_type" defaultValue="txt">

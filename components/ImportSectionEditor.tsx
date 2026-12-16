@@ -120,6 +120,11 @@ export function ImportSectionEditor({
     });
     commit(next);
   }
+  function duplicate(index: number) {
+    const copy = { ...items[index], editorId: makeId(), autoLabel: false };
+    pendingFocus.current = { index: index + 1, offset: 0 };
+    commit([...items.slice(0, index + 1), copy, ...items.slice(index + 1)]);
+  }
   return (
     <section ref={container} className="import-section-editor" aria-label="Structura versurilor">
       <div className="section-header-row">
@@ -222,6 +227,16 @@ export function ImportSectionEditor({
               </label>
             </div>
             <div className="import-section-actions">
+              <button
+                type="button"
+                className="icon-btn"
+                disabled={disabled}
+                onClick={() => duplicate(index)}
+                aria-label="Duplică secțiunea"
+                title="Duplică secțiunea"
+              >
+                ⧉
+              </button>
               <button
                 type="button"
                 className="icon-btn"

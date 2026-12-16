@@ -1,4 +1,6 @@
 "use client";
+import { NotebookField } from "./CollectionImportFields";
+import { isChoirCollection, notebookNumber } from "@/lib/notebooks";
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -19,9 +21,16 @@ type Item = {
   pdf?: Uint8Array;
   pdfSha?: string;
 };
-export function PresentationImportWizard({ collections }: { collections: { id: string; name: string }[] }) {
+export function PresentationImportWizard({
+  collections,
+  notebooks = {},
+}: {
+  notebooks?: Record<string, number[]>;
+  collections: { id: string; name: string; short_code?: string | null }[];
+}) {
   const router = useRouter(),
     locked = useRef(false);
+  const [book, setBook] = useState("");
   const [items, setItems] = useState<Item[]>([]),
     [collection, setCollection] = useState(""),
     [name, setName] = useState("Cartea Neagră - Cântările Evangheliei · PPT"),
@@ -129,6 +138,9 @@ export function PresentationImportWizard({ collections }: { collections: { id: s
     setFinished(false);
     setDone(0);
     try {
+      const choir = isChoirCollection(collections.find((c) => c.id === collection) || { name });
+      const selectedBook = choir ? notebookNumber(book) : null;
+      if (choir && selectedBook === null) throw Error("Alege caietul pentru Cor.");
       const db = createClient();
       const call = async (rpc: string, args: Record<string, unknown>) => {
         const r = await db.rpc(rpc, args);
@@ -158,7 +170,8 @@ export function PresentationImportWizard({ collections }: { collections: { id: s
                   pdfSha = await presentationDigest(pdf);
                 }
               }
-              const r = await call("register_presentation_v58", {
+              const r = await call("register_presentation_notebook_v120", {
+                p_notebook: selectedBook,
                 p_collection_id: dest.id,
                 p_number: item.number,
                 p_title: item.title.trim(),
@@ -256,6 +269,12 @@ export function PresentationImportWizard({ collections }: { collections: { id: s
               </label>
             ) : null}
           </div>
+          <NotebookField
+            collection={collections.find((c) => c.id === collection) || { name }}
+            value={book}
+            onChange={setBook}
+            options={notebooks[collection] || []}
+          />
           <p className="small muted">
             Numele fișierului original este păstrat. Numărul și titlul cântării pot fi corectate mai jos.
           </p>

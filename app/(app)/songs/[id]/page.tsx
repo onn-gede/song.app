@@ -68,7 +68,7 @@ export default async function SongDetailPage({ params, searchParams }: PageProps
     supabase.from("song_sections").select("*").eq("song_id", id).order("position"),
     supabase
       .from("song_sources")
-      .select("id,song_number,source_title,song_collections(id,name,short_code,color)")
+      .select("id,song_number,notebook_number,source_title,song_collections(id,name,short_code,color)")
       .eq("song_id", id),
     supabase
       .from("song_bible_references")
@@ -140,7 +140,9 @@ export default async function SongDetailPage({ params, searchParams }: PageProps
   const topSourceLabels = (sources || [])
     .map((source: any) => {
       const collection = source.song_collections?.short_code || source.song_collections?.name || "Sursă";
-      return source.song_number ? `${collection} nr. ${source.song_number}` : collection;
+      return source.song_number
+        ? `${collection}${source.notebook_number ? ` · Caiet ${source.notebook_number}` : ""} nr. ${source.song_number}`
+        : collection;
     })
     .filter(Boolean);
 
@@ -215,8 +217,8 @@ export default async function SongDetailPage({ params, searchParams }: PageProps
                 sourceOptions={(sources || []).map((s: any) => ({
                   id: s.id,
                   name:
-                    (Array.isArray(s.song_collections) ? s.song_collections[0] : s.song_collections)?.name ||
-                    "Colecție",
+                    ((Array.isArray(s.song_collections) ? s.song_collections[0] : s.song_collections)?.name ||
+                      "Colecție") + (s.notebook_number ? ` · Caiet ${s.notebook_number}` : ""),
                   number: s.song_number || null,
                   color: (Array.isArray(s.song_collections) ? s.song_collections[0] : s.song_collections)
                     ?.color,
@@ -383,6 +385,7 @@ export default async function SongDetailPage({ params, searchParams }: PageProps
                     }
                   >
                     {source.song_collections?.name || "Sursă"}
+                    {source.notebook_number ? ` · Caiet ${source.notebook_number}` : ""}
                     {source.song_number ? ` nr. ${source.song_number}` : ""}
                   </Link>
                 ))}

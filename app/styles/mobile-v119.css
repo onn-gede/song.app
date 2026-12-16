@@ -19,42 +19,6 @@
   .presentation-pairs-secondary {
     display: none !important;
   }
-  html body .workspace-v44 .program-actions-v10 {
-    display: grid !important;
-    grid-template-columns: repeat(3, 36px) !important;
-    grid-auto-rows: 36px;
-    gap: 5px !important;
-    width: auto !important;
-    max-width: 118px;
-    align-content: start;
-    flex: 0 0 auto;
-    position: static;
-  }
-  html body .program-actions-v10 .mini-action-grid {
-    display: contents !important;
-  }
-  html body .program-actions-v10 > form {
-    display: contents;
-  }
-  html body .program-actions-v10 button {
-    width: 36px !important;
-    min-width: 36px !important;
-    height: 36px !important;
-    min-height: 36px !important;
-    padding: 4px !important;
-    margin: 0 !important;
-  }
-  .import-section-actions {
-    display: grid !important;
-    grid-template-columns: repeat(4, minmax(36px, 1fr));
-    gap: 6px;
-    max-width: 210px;
-    margin-left: auto;
-  }
-  .import-section-actions .icon-btn {
-    min-width: 36px;
-    min-height: 38px;
-  }
   .song-library-actions {
     flex-wrap: wrap;
     gap: 5px;
@@ -93,22 +57,4 @@
   .lyrics-save-form.has-mobile-dock {
     padding-bottom: calc(190px + var(--projection-controller-height, 0px));
   }
-}
-.meeting-print-document .print-program-list {
-  list-style: none;
-  counter-reset: song-number;
-}
-.meeting-print-document .print-program-list > li:not(.print-moment) {
-  counter-increment: song-number;
-}
-.meeting-print-document .print-program-list > li:not(.print-moment)::before {
-  content: counter(song-number) ". ";
-  font-weight: bold;
-}
-
-.meeting-print-document .print-program-list > li.print-moment {
-  counter-increment: none;
-}
-.meeting-print-document .print-program-list > li.print-moment::before {
-  content: none;
 }

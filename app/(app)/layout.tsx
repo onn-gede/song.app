@@ -1,3 +1,4 @@
+import { ProjectionPermissionStatus } from "@/components/ProjectionPermissionStatus";
 import { FestiveBrandMark, NativityNote } from "@/components/NativityDecor";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -49,6 +50,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <NativityNote />
           </div>
           <FreeShowConnectorStatus />
+          <ProjectionPermissionStatus />
           <div className="workspace-user">
             <span className="workspace-avatar">{initials}</span>
             <span className="workspace-user-copy">

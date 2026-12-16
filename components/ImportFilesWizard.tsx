@@ -1,4 +1,5 @@
 "use client";
+import { CollectionImportFields } from "./CollectionImportFields";
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import {
@@ -19,6 +20,7 @@ type Collection = {
 };
 
 type Props = {
+  notebooks?: Record<string, number[]>;
   collections: Collection[];
 };
 
@@ -145,26 +147,8 @@ function ImportLoadingOverlay({
   );
 }
 
-function CollectionFields({ collections }: Props) {
-  return (
-    <div className="form-two">
-      <label className="label">
-        Colecție existentă
-        <select className="select" name="collection_id" defaultValue="">
-          <option value="">Alege colecția...</option>
-          {collections.map((collection) => (
-            <option key={collection.id} value={collection.id}>
-              {collection.name} ({collection.short_code})
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="label">
-        Sau colecție nouă
-        <input className="input" name="new_collection_name" placeholder="ex: Colinde 2026" />
-      </label>
-    </div>
-  );
+function CollectionFields({ collections, notebooks }: Props) {
+  return <CollectionImportFields collections={collections} notebooks={notebooks} showNumber={false} />;
 }
 
 function SongMetadataFields() {
@@ -191,7 +175,7 @@ function defaultDecisionForItem(item: ImportPreviewItem) {
   return item.duplicates.length > 0 ? "skip" : "create";
 }
 
-export function ImportFilesWizard({ collections }: Props) {
+export function ImportFilesWizard({ collections, notebooks }: Props) {
   const formRef = useRef<HTMLFormElement>(null);
   const confirmFormRef = useRef<HTMLFormElement>(null);
   const [preview, setPreview] = useState<ImportPreviewResult | null>(null);
@@ -360,7 +344,7 @@ export function ImportFilesWizard({ collections }: Props) {
       ) : null}
 
       <form ref={formRef} onSubmit={handlePreview} className="form-grid file-import-form">
-        <CollectionFields collections={collections} />
+        <CollectionFields collections={collections} notebooks={notebooks} />
 
         <label className="label">
           Fișiere

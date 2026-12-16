@@ -1,4 +1,5 @@
 "use server";
+import { notebookNumber } from "@/lib/notebooks";
 import {
   normalizeCode,
   getExtension,
@@ -116,20 +117,23 @@ async function createSongFromParsedImport(
   if (!cleanLyrics) throw new Error(`Nu am extras text din ${parsed.fileName}.`);
   if (bpm !== null && (bpm < 30 || bpm > 260)) throw new Error("BPM trebuie să fie între 30 și 260.");
 
-  const { data: songId, error } = await supabase.rpc("import_song_with_sections", {
-    p_collection_id: collectionId,
-    p_title: title,
-    p_song_number: songNumber,
-    p_lyrics_text: cleanLyrics,
-    p_sections: sections,
-    p_file_name: parsed.fileName,
-    p_file_type: allowedSourceTypes.has(parsed.fileType) ? parsed.fileType : "other",
-    p_parser_notes: parsed.parserNotes,
-    p_default_key: readNullableString(formData, "default_key"),
-    p_bpm: bpm,
-    p_structure: readNullableString(formData, "structure"),
-    p_notes: readNullableString(formData, "notes"),
-    p_storage_path: parsed.storagePath || null,
+  const { data: songId, error } = await supabase.rpc("import_song_notebook_v120", {
+    p_data: {
+      p_collection_id: collectionId,
+      p_title: title,
+      p_song_number: songNumber,
+      p_lyrics_text: cleanLyrics,
+      p_sections: sections,
+      p_file_name: parsed.fileName,
+      p_file_type: allowedSourceTypes.has(parsed.fileType) ? parsed.fileType : "other",
+      p_parser_notes: parsed.parserNotes,
+      p_default_key: readNullableString(formData, "default_key"),
+      p_bpm: bpm,
+      p_structure: readNullableString(formData, "structure"),
+      p_notes: readNullableString(formData, "notes"),
+      p_storage_path: parsed.storagePath || null,
+      notebook_number: notebookNumber(readNullableString(formData, "notebook_number")),
+    },
   });
 
   if (error) throw new Error(error.message);
@@ -160,14 +164,17 @@ export async function importTextSongAction(formData: FormData) {
   if (!lyricsText) {
     const { supabase } = await requireProfile("editor");
     const bpm = readNullableInteger(formData, "bpm");
-    const { data: createdSongId, error } = await supabase.rpc("create_title_only_song_v79", {
-      p_collection: collectionId,
-      p_title: title,
-      p_number: songNumber,
-      p_default_key: readNullableString(formData, "default_key"),
-      p_bpm: bpm,
-      p_structure: readNullableString(formData, "structure"),
-      p_notes: readNullableString(formData, "notes"),
+    const { data: createdSongId, error } = await supabase.rpc("import_song_notebook_v120", {
+      p_data: {
+        p_collection_id: collectionId,
+        p_title: title,
+        p_song_number: songNumber,
+        p_default_key: readNullableString(formData, "default_key"),
+        p_bpm: bpm,
+        p_structure: readNullableString(formData, "structure"),
+        p_notes: readNullableString(formData, "notes"),
+        notebook_number: notebookNumber(readNullableString(formData, "notebook_number")),
+      },
     });
     if (error || !createdSongId) throw new Error(error?.message || "Cântarea nu a putut fi adăugată.");
     await assignInitialCategory(String(createdSongId), formData);
@@ -247,6 +254,7 @@ export async function importFreeShowAction(formData: FormData) {
       return String(data);
     })());
   const metadata = new FormData();
+  metadata.set("notebook_number", readString(formData, "notebook_number"));
   metadata.set("default_key", imported.defaultKey || readString(formData, "default_key"));
   metadata.set("structure", imported.structure || readString(formData, "structure"));
   const fileName = readString(formData, "file_name") || `${title}.show`;
@@ -281,7 +289,11 @@ async function getCollectionName(collectionId: string) {
   return data?.name || "Colecție import";
 }
 
-async function findDuplicateCandidates(parsedImports: ParsedImport[], collectionId: string) {
+async function findDuplicateCandidates(
+  parsedImports: ParsedImport[],
+  collectionId: string,
+  notebook: number | null = null,
+) {
   const supabase = (await requireProfile("editor")).supabase;
   const duplicateMap: Record<number, ImportDuplicateCandidate[]> = {};
   const numbers = Array.from(
@@ -291,11 +303,14 @@ async function findDuplicateCandidates(parsedImports: ParsedImport[], collection
   if (numbers.length > 0) {
     const { data: sources } = await supabase
       .from("song_sources")
-      .select("song_id,song_number,source_title,collection_id,songs(id,title),song_collections(name)")
+      .select(
+        "song_id,song_number,source_title,collection_id,notebook_number,songs(id,title),song_collections(name)",
+      )
       .eq("collection_id", collectionId)
       .in("song_number", numbers);
 
     for (const source of (sources || []) as any[]) {
+      if ((source.notebook_number || null) !== notebook) continue;
       parsedImports.forEach((item, index) => {
         if (!item.songNumber || String(source.song_number || "") !== String(item.songNumber)) return;
         const song = Array.isArray(source.songs) ? source.songs[0] : source.songs;
@@ -365,6 +380,7 @@ function importMetadataFromForm(formData: FormData) {
   const bpm = readNullableInteger(formData, "bpm");
   if (bpm !== null && (bpm < 30 || bpm > 260)) throw new Error("BPM trebuie să fie între 30 și 260.");
   return {
+    notebookNumber: notebookNumber(readNullableString(formData, "notebook_number")),
     defaultKey: readNullableString(formData, "default_key"),
     bpm,
     structure: readNullableString(formData, "structure"),
@@ -378,6 +394,7 @@ function metadataToFormData(metadata: ImportPreviewResult["metadata"]) {
   if (metadata.bpm !== null && metadata.bpm !== undefined) formData.set("bpm", String(metadata.bpm));
   if (metadata.structure) formData.set("structure", metadata.structure);
   if (metadata.notes) formData.set("notes", metadata.notes);
+  if (metadata.notebookNumber) formData.set("notebook_number", String(metadata.notebookNumber));
   return formData;
 }
 
@@ -436,7 +453,11 @@ export async function previewSongFilesImportAction(formData: FormData): Promise<
     if (numberOverride !== null) parsedImports[0].songNumber = numberOverride;
   }
 
-  const duplicates = await findDuplicateCandidates(parsedImports, collectionId);
+  const duplicates = await findDuplicateCandidates(
+    parsedImports,
+    collectionId,
+    notebookNumber(readNullableString(formData, "notebook_number")),
+  );
   const items = parsedImports.map((item, index) => {
     const importIssues = getParsedImportIssues(item);
     return {
@@ -471,7 +492,8 @@ async function overwriteSongFromParsedImport(
   if (!title) throw new Error(`Nu am putut identifica titlul pentru ${parsed.fileName}.`);
   if (!cleanLyrics) throw new Error(`Nu am extras text din ${parsed.fileName}.`);
 
-  const { data: songId, error } = await supabase.rpc("overwrite_song_with_sections", {
+  const { data: songId, error } = await supabase.rpc("overwrite_song_with_sections_notebook_v120", {
+    p_notebook: metadata.notebookNumber || null,
     p_song_id: targetSongId,
     p_collection_id: collectionId,
     p_title: title,

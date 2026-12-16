@@ -34,6 +34,7 @@ test("Shift+F6 opens selected lyrics; saving updates the already open projection
   await projection.bringToFront();
   await expect(projection.locator(".presentation-lyrics")).toContainText("Primul vers");
   await expect(page.locator(".projection-controller strong")).toHaveText("1 / 1", { timeout: 15000 });
+  await expect(page.locator(".projection-preview-text")).toHaveText("Primul vers\nAl doilea vers");
   let polls = 0;
   projection.on("request", (r) => {
     if (r.url().includes("/test-fixtures/version")) polls++;
@@ -53,6 +54,7 @@ test("Shift+F6 opens selected lyrics; saving updates the already open projection
   await expect(projection.locator(".presentation-lyrics")).toContainText("Versuri schimbate după salvare", {
     timeout: 10000,
   });
+  await expect(page.locator(".projection-preview-text")).toHaveText("Versuri schimbate după salvare");
   expect(projection.isClosed()).toBe(false);
   await projection.bringToFront();
   await projection.keyboard.press("Escape").catch((error) => {
