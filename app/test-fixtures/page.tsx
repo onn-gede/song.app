@@ -97,6 +97,8 @@ export default async function FixturePage({
     return <PublicPrograms initial={{ total: 0, page: 1, pageSize: 4, programs: [] }} failed />;
   if (query.screen === "create-program") return <CreateMeetingModal />;
   if (query.screen === "guest-entry") return <GuestLibraryEntry />;
+  if (query.screen === "launch-local")
+    return <PresentationLaunchButton href="/test-fixtures?screen=projection&sample=1" />;
   if (query.screen === "launch")
     return <PresentationLaunchButton href="/test-fixtures?screen=projection&sample=1" localOnTouch={false} />;
   if (query.screen === "pdf")

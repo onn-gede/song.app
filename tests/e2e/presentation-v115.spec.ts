@@ -4,7 +4,7 @@ test.beforeEach(async ({ context }) => {
 });
 test("touch presentation opens visible local navigation", async ({ page }, info) => {
   test.skip(!info.project.name.startsWith("mobile"));
-  await page.goto("/test-fixtures?screen=launch");
+  await page.goto("/test-fixtures?screen=launch-local");
   await page.getByRole("button", { name: "Prezintă", exact: true }).click();
   await expect(page).toHaveURL(/screen=projection/);
   await expect(page.getByRole("button", { name: "Slide următor", exact: true })).toBeVisible();
